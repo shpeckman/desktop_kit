@@ -11,8 +11,30 @@ private def search(palette : DesktopKit::CommandPalette, text : String) : Nil
   settle
 end
 
+# Presses the primary button at *x*, *y* of the palette's dialog.
+private def press(palette : DesktopKit::CommandPalette, x : Float64, y : Float64) : Nil
+  DesktopKit::C.g_signal_emit_by_name(palette.@outside_press, "pressed", 1, x, y)
+  settle
+end
+
 describe "command palette" do
   before_all { GtkHarness.start }
+
+  it "closes on a press outside the dialog, not on one inside" do
+    app = TestApp.new
+    run_steps(app) do
+      window = app.new_window
+      settle
+      trigger(window, DesktopKit::Action::ToggleCommandPalette.new)
+      palette = palette(window)
+      eventually { palette.dialog.width > 0 }.should be_true
+      settle(500.milliseconds)
+      press(palette, palette.dialog.width / 2.0, palette.dialog.height / 2.0)
+      palette.closed?.should be_false
+      press(palette, 2.0, 2.0)
+      eventually { palette.closed? }.should be_true
+    end
+  end
 
   it "opens over the window and closes again" do
     app = TestApp.new

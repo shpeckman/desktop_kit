@@ -124,6 +124,7 @@ module DesktopKit
       C.gtk_box_append(box, scrolled)
       C.adw_dialog_set_child(@dialog, box)
       C.adw_dialog_set_focus(@dialog, @entry)
+      @outside_press = Dialogs.close_on_outside_press(@dialog.to_unsafe)
 
       connect_signals
       filter
@@ -188,7 +189,9 @@ module DesktopKit
     end
 
     private def connect_signals : Nil
-      Signals.connect(@entry, "search-changed", -> { filter })
+      # "changed", not the delayed "search-changed": Return or an arrow
+      # right after typing must act on the rows of the typed query.
+      Signals.connect(@entry, "changed", -> { filter })
       Signals.connect(@entry, "activate", -> { activate })
       Signals.connect(@entry, "stop-search", -> { close })
       Signals.connect(@list, "row-activated", ->(row : Void*) { run(@commands[C.gtk_list_box_row_get_index(row)]) })

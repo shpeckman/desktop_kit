@@ -36,6 +36,7 @@ module DesktopKit
       C.adw_dialog_set_title(@dialog, DesktopKit.tr("Keyboard Shortcuts"))
       C.adw_preferences_dialog_set_search_enabled(@dialog, 1)
       C.adw_preferences_dialog_add(@dialog, build_page)
+      @outside_press = Dialogs.close_on_outside_press(@dialog.to_unsafe)
       Signals.connect(@dialog, "closed", -> { @closed = true; nil })
     end
 

@@ -34,6 +34,24 @@ describe "keyboard shortcuts dialog" do
     end
   end
 
+  it "closes on a press outside the dialog, not on one inside" do
+    app = TestApp.new
+    run_steps(app) do
+      window = app.new_window
+      settle
+      trigger(window, DesktopKit::Action::ShowShortcuts.new)
+      dialog = shortcuts(window)
+      eventually { dialog.dialog.width > 0 }.should be_true
+      settle(500.milliseconds)
+      gesture = dialog.@outside_press
+      DesktopKit::C.g_signal_emit_by_name(gesture, "pressed", 1, dialog.dialog.width / 2.0, dialog.dialog.height / 2.0)
+      settle
+      dialog.closed?.should be_false
+      DesktopKit::C.g_signal_emit_by_name(gesture, "pressed", 1, 2.0, 2.0)
+      eventually { dialog.closed? }.should be_true
+    end
+  end
+
   it "replaces an open dialog" do
     app = TestApp.new
     run_steps(app) do

@@ -343,6 +343,13 @@ window.show_about(DesktopKit::About.new("Viewer", version: "1.0",
 `icon` (an icon name), `developer`, `developers`, `comments`, `website`,
 `issue_url`, `copyright` and `license` (`About::License`).
 
+The dialogs that show over the window's content split in two. The command
+palette, the keyboard shortcuts, the preferences and the about dialog are
+dismissable: Escape or a press of any pointer button on the dimmed window
+around them closes them, and that press does nothing else. `#confirm`,
+`#prompt` and the close and clipboard confirmations need an answer:
+presses outside them are ignored.
+
 #### Menus
 
 An `DesktopKit::Menu` holds sections of items; each item has a label and
@@ -533,8 +540,8 @@ prefs.present(window)
 
 `ToggleCommandPalette` opens a search over the application's commands,
 `App#commands`, with the shortcut of each; Enter or a click performs the
-selected one on the window, Up and Down move the selection and Escape
-closes it. An `DesktopKit::Command` has a `title`, an `action` and an optional
+selected one on the window, Up and Down move the selection and Escape or a
+press outside closes it (see Dialogs). An `DesktopKit::Command` has a `title`, an `action` and an optional
 `description` that the search also matches. `DesktopKit::Command.defaults`
 lists the built-in actions that need no input, and is the set until
 `App#commands=` replaces it:

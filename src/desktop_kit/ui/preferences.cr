@@ -224,6 +224,7 @@ module DesktopKit
       @pages.each { |page| C.adw_preferences_dialog_add(dialog, page.build) }
       Signals.connect(dialog, "closed", -> { @dialog = Pointer(Void).null if @dialog == dialog; nil })
       @dialog = dialog
+      Dialogs.close_on_outside_press(dialog)
       C.adw_dialog_present(dialog, window.widget)
     end
 

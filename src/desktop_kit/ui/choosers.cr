@@ -147,6 +147,7 @@ module DesktopKit
       about.issue_url.try { |value| C.adw_about_dialog_set_issue_url(dialog, value) }
       about.copyright.try { |value| C.adw_about_dialog_set_copyright(dialog, value) }
       about.license.try { |value| C.adw_about_dialog_set_license_type(dialog, C::GtkLicense.new(value.value)) }
+      Dialogs.close_on_outside_press(dialog)
       C.adw_dialog_present(dialog, parent)
     end
 

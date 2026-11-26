@@ -4,7 +4,35 @@ module DesktopKit
   # Libadwaita alert dialogs. A dialog answers once through
   # `adw_alert_dialog_choose`; the block waits in `Handles` until then.
   # Exceptions raised by the block are logged.
+  #
+  # `close_on_outside_press` serves the dialogs without responses (command
+  # palette, shortcuts, preferences, about); alerts keep waiting for an
+  # answer.
   module Dialogs
+    # Closes *dialog* (an `AdwDialog`) when any button is pressed on the
+    # dimmed area around it.
+    #
+    # A floating sheet has no click-to-close of its own: its dimming is a
+    # `GtkWindowHandle`, so a press there would drag or maximize the window.
+    # The gesture captures the press before the handle sees it and claims
+    # it. A bottom sheet's dimming is not targetable and closes by itself.
+    # `adw_dialog_close` keeps honoring `can-close`. Returns the gesture,
+    # owned by *dialog*.
+    def self.close_on_outside_press(dialog : Void*) : Void*
+      gesture = C.gtk_gesture_click_new
+      C.gtk_gesture_single_set_button(gesture, 0)
+      C.gtk_event_controller_set_propagation_phase(gesture, C::GtkPropagationPhase::Capture)
+      Signals.connect(gesture, "pressed", ->(_count : Int32, x : Float64, y : Float64) {
+        target = C.gtk_widget_pick(dialog, x, y, C::GtkPickFlags::None)
+        unless target.null? || String.new(C.gtk_widget_get_css_name(target)) != "dimming"
+          C.gtk_gesture_set_state(gesture, C::GtkEventSequenceState::Claimed)
+          C.adw_dialog_close(dialog)
+        end
+      })
+      C.gtk_widget_add_controller(dialog, gesture)
+      gesture
+    end
+
     # What a close confirmation is about.
     enum Close
       App
