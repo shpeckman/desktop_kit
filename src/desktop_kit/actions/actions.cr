@@ -52,7 +52,7 @@ module DesktopKit
     # Shows or hides the overview of the window's tabs.
     DesktopKit.action ToggleTabOverview, "toggle-tab-overview", scope: :window
 
-    # Opens the command palette of the window, or closes it when open.
+    # Opens the command palette of the window; Escape or a press outside closes it.
     DesktopKit.action ToggleCommandPalette, "toggle-command-palette", scope: :window
 
     # Shows the keyboard shortcuts of the application over the window.
