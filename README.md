@@ -210,6 +210,7 @@ elsewhere.
 | `Tab#floats`                     | the floating surfaces, from the bottom one to the top one         |
 | `Tab#active_surface`, `#zoomed?` | the focused surface, whether one surface fills the tab            |
 | `Tab#window`, `#close`           | the window showing the tab, closes it                             |
+| `Tab#arrange(arrangement, zoom)` | lays the splits out as a `Tab::Arrangement`: rows and columns of surfaces with weights; *zoom* fills the tab |
 | `Surface#split(direction, share)` | opens a surface beside it, in an `DesktopKit::Direction`, and focuses it; the new one takes *share* of their room (default a half) |
 | `Surface#focus`, `#close`        | focuses the surface and selects its tab, closes it                |
 | `Surface#present`                | focuses the surface and raises its window (`PresentSurface`)      |
