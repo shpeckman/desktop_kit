@@ -49,6 +49,7 @@ module DesktopKit
     end
 
     @finished = false
+    @actions : DragAction? = nil
 
     # Returns the MIME types the drag offers, in the order its source listed
     # them.
@@ -59,7 +60,11 @@ module DesktopKit
 
     # Returns the actions the drag's source allows.
     def actions : DragAction
-      DragAction.from_gdk(C.gdk_drop_get_actions(self))
+      # Kept from the first call, on the drag's first signal: on Wayland
+      # `gdk_drop_get_actions` narrows to the action the compositor picked
+      # once the target answered, so a target that first answered `None`
+      # could never ask for `Move` after the compositor picked `Copy`.
+      @actions ||= DragAction.from_gdk(C.gdk_drop_get_actions(self))
     end
 
     # Whether the drag started in this application.

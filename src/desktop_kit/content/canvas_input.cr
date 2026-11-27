@@ -341,7 +341,8 @@ module DesktopKit
     private def drop_for(pointer : Void*) : Drop
       current = @drop
       return current if current && current.to_unsafe == pointer
-      @drop = Drop.from_raw(pointer)
+      # Reads the actions before any answer narrows them; see `Drop#actions`.
+      @drop = Drop.from_raw(pointer).tap(&.actions)
     end
 
     # Takes part in drags with MIME types that the content accepts; the
