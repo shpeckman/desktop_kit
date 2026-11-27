@@ -137,15 +137,20 @@ module DesktopKit
     end
 
     # Blurs *region* through the standard protocol, else through KWin's,
-    # whose object lives from the first region to `#clear_blur`. Both take
-    # effect with the surface's next commit.
+    # whose object is replaced with each region until `#clear_blur`. Both
+    # take effect with the surface's next commit.
     private def blur(region : Wayland::Proxy) : Nil
       if effect = self.effect
         effect.request(Wayland::EFFECT_SET_BLUR_REGION, region)
       elsif manager = @globals.kde_blur
-        blur = @kde_blur ||= manager.create(Wayland::KDE_BLUR_MANAGER_CREATE, :kde_blur, Wayland::NEW_ID, @wl_surface)
+        # KWin (6.5) re-reads the region only when the surface gets a new
+        # blur object: a new region on the old object goes unseen, and a
+        # resized window keeps blurring its old area.
+        blur = manager.create(Wayland::KDE_BLUR_MANAGER_CREATE, :kde_blur, Wayland::NEW_ID, @wl_surface)
         blur.request(Wayland::KDE_BLUR_SET_REGION, region)
         blur.request(Wayland::KDE_BLUR_COMMIT)
+        @kde_blur.try(&.destroy(Wayland::KDE_BLUR_RELEASE))
+        @kde_blur = blur
       end
     end
 
