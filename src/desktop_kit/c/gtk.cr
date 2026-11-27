@@ -116,6 +116,113 @@ module DesktopKit
       ScaleDown = 3
     end
 
+    enum GtkAccessibleTextGranularity : Int32
+      Character = 0
+      Word      = 1
+      Sentence  = 2
+      Line      = 3
+      Paragraph = 4
+    end
+
+    enum GtkAccessibleTextContentChange : Int32
+      Insert = 0
+      Remove = 1
+    end
+
+    enum GtkAccessibleAnnouncementPriority : Int32
+      Low    = 0
+      Medium = 1
+      High   = 2
+    end
+
+    enum GtkAccessibleRole : Int32
+      Alert            =  0
+      AlertDialog      =  1
+      Banner           =  2
+      Button           =  3
+      Caption          =  4
+      Cell             =  5
+      Checkbox         =  6
+      ColumnHeader     =  7
+      ComboBox         =  8
+      Command          =  9
+      Composite        = 10
+      Dialog           = 11
+      Document         = 12
+      Feed             = 13
+      Form             = 14
+      Generic          = 15
+      Grid             = 16
+      GridCell         = 17
+      Group            = 18
+      Heading          = 19
+      Img              = 20
+      Input            = 21
+      Label            = 22
+      Landmark         = 23
+      Legend           = 24
+      Link             = 25
+      List             = 26
+      ListBox          = 27
+      ListItem         = 28
+      Log              = 29
+      Main             = 30
+      Marquee          = 31
+      Math             = 32
+      Meter            = 33
+      Menu             = 34
+      MenuBar          = 35
+      MenuItem         = 36
+      MenuItemCheckbox = 37
+      MenuItemRadio    = 38
+      Navigation       = 39
+      None             = 40
+      Note             = 41
+      Option           = 42
+      Presentation     = 43
+      ProgressBar      = 44
+      Radio            = 45
+      RadioGroup       = 46
+      Range            = 47
+      Region           = 48
+      Row              = 49
+      RowGroup         = 50
+      RowHeader        = 51
+      Scrollbar        = 52
+      Search           = 53
+      SearchBox        = 54
+      Section          = 55
+      SectionHead      = 56
+      Select           = 57
+      Separator        = 58
+      Slider           = 59
+      SpinButton       = 60
+      Status           = 61
+      Structure        = 62
+      Switch           = 63
+      Tab              = 64
+      Table            = 65
+      TabList          = 66
+      TabPanel         = 67
+      TextBox          = 68
+      Time             = 69
+      Timer            = 70
+      Toolbar          = 71
+      Tooltip          = 72
+      Tree             = 73
+      TreeGrid         = 74
+      TreeItem         = 75
+      Widget           = 76
+      Window           = 77
+      ToggleButton     = 78
+      Application      = 79
+      Paragraph        = 80
+      BlockQuote       = 81
+      Article          = 82
+      Comment          = 83
+      Terminal         = 84
+    end
+
     enum GtkGraphicsOffloadEnabled : Int32
       Enabled  = 0
       Disabled = 1
@@ -150,6 +257,24 @@ module DesktopKit
     end
 
     alias GtkTickCallback = Void*, Void*, Void* -> Int32
+
+    struct GtkAccessibleTextInterface
+      g_iface : GTypeInterface
+      get_contents : Void*
+      get_contents_at : Void*
+      get_caret_position : Void*
+      get_selection : Void*
+      get_attributes : Void*
+      get_default_attributes : Void*
+      get_extents : Void*
+      get_offset : Void*
+    end
+
+    struct GtkAccessibleTextRange
+      start : LibC::SizeT
+      length : LibC::SizeT
+    end
+
     fun gtk_widget_get_type : GType
     fun gtk_widget_get_parent(widget : Void*) : Void*
     fun gtk_widget_unparent(widget : Void*)
@@ -399,6 +524,13 @@ module DesktopKit
     fun gtk_picture_set_can_shrink(self_ : Void*, can_shrink : Int32)
     fun gtk_picture_set_content_fit(self_ : Void*, content_fit : GtkContentFit)
     fun gtk_drawing_area_new : Void*
+    fun gtk_overlay_get_type : GType
+    fun gtk_accessible_text_get_type : GType
+    fun gtk_accessible_text_update_caret_position(self_ : Void*)
+    fun gtk_accessible_text_update_selection_bound(self_ : Void*)
+    fun gtk_accessible_text_update_contents(self_ : Void*, change : GtkAccessibleTextContentChange, start : UInt32, end_ : UInt32)
+    fun gtk_accessible_announce(self_ : Void*, message : UInt8*, priority : GtkAccessibleAnnouncementPriority)
+    fun gtk_accessible_get_accessible_role(self_ : Void*) : GtkAccessibleRole
     fun gtk_image_new_from_gicon(icon : Void*) : Void*
     fun gtk_image_set_from_gicon(image : Void*, icon : Void*)
     fun gtk_button_new : Void*

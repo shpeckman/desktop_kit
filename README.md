@@ -827,6 +827,44 @@ protected def on_key(event : DesktopKit::KeyEvent) : Bool
 end
 ```
 
+#### Canvas accessible text
+
+Screen readers and other assistive tools read a canvas's text through
+protected hooks; a canvas with the `Terminal` input purpose has the
+terminal accessible role. Offsets count characters (code points) from the
+start of the text, pixels are framebuffer pixels.
+
+| Hook                                              | Returns (default)                                                |
+|---------------------------------------------------|------------------------------------------------------------------|
+| `on_accessible_contents(start, stop) : String`    | the text from *start* up to *stop*, which may lie past the end (`""`) |
+| `on_accessible_range(offset, unit) : {Int32, Int32}` | the start and stop of the `TextUnit` (character, word, sentence, line, paragraph) at *offset* |
+| `on_accessible_caret : Int32`                     | the caret's offset (0)                                           |
+| `on_accessible_selection : Array({Int32, Int32})` | the selected parts as start and stop offsets (none)              |
+| `on_accessible_extents(start, stop)`              | the rectangle `{x, y, width, height}` holding the text, or `nil` |
+| `on_accessible_offset(x, y) : Int32?`             | the offset of the text at a pixel, or `nil`                      |
+
+The canvas tells the tools what changed:
+
+| Method                                  | Tells                                                         |
+|-----------------------------------------|---------------------------------------------------------------|
+| `accessible_text_removed(start, text)`  | *text* at *start* is gone; call after the hooks answer without it |
+| `accessible_text_inserted(start, stop)` | the text from *start* up to *stop* is new                     |
+| `accessible_caret_moved`                | the caret moved                                               |
+| `accessible_selection_changed`          | the selection changed                                         |
+| `announce(message, priority = :medium)` | speaks *message* (`AnnouncePriority` `Low`, `Medium`, `High`) |
+
+```crystal
+protected def on_accessible_contents(start : Int32, stop : Int32) : String
+  @text[start, stop - start]? || ""
+end
+
+def append(line : String) : Nil
+  at = @text.size
+  @text += line
+  accessible_text_inserted(at, @text.size)
+end
+```
+
 ### Clipboard
 
 `DesktopKit::Clipboard.write(text, kind = :standard)` puts text on a

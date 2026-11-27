@@ -32,12 +32,25 @@ module DesktopKit
     alias GClosureNotify = Void*, Void* -> Void
     alias GClassInitFunc = Void*, Void* -> Void
     alias GInstanceInitFunc = Void*, Void* -> Void
+    alias GInterfaceInitFunc = Void*, Void* -> Void
+    alias GInterfaceFinalizeFunc = Void*, Void* -> Void
 
     struct GTypeQuery
       type_ : GType
       type_name : UInt8*
       class_size : UInt32
       instance_size : UInt32
+    end
+
+    struct GTypeInterface
+      g_type : GType
+      g_instance_type : GType
+    end
+
+    struct GInterfaceInfo
+      interface_init : GInterfaceInitFunc
+      interface_finalize : GInterfaceFinalizeFunc
+      interface_data : Void*
     end
 
     fun g_object_get_type : GType
@@ -87,5 +100,7 @@ module DesktopKit
     fun g_value_set_uint64(value : Void*, v_uint64 : UInt64)
     fun g_type_query(type_ : GType, query : GTypeQuery*)
     fun g_type_register_static_simple(parent_type : GType, type_name : UInt8*, class_size : UInt32, class_init : GClassInitFunc, instance_size : UInt32, instance_init : GInstanceInitFunc, flags : GTypeFlags) : GType
+    fun g_type_add_interface_static(instance_type : GType, interface_type : GType, info : GInterfaceInfo*)
+    fun g_type_interface_peek(instance_class : Void*, iface_type : GType) : Void*
   end
 end

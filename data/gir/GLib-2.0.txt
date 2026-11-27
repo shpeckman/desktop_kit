@@ -10,6 +10,7 @@ g_quark_to_string
 
 # memory and strings
 g_free
+g_malloc_n
 g_strdup
 g_strfreev
 g_strv_length

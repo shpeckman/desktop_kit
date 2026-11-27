@@ -154,7 +154,9 @@ module DesktopKit
       # reuse and frame timings. Frames go as textures into a GtkPicture;
       # `canvas-frame` flips it with CSS `scaleY(-1)` (Surface::STYLE), as GL
       # rows start at the bottom.
-      @widget = Widget.new(C.gtk_overlay_new)
+      # The overlay is a GtkAccessibleText (`CanvasText`): it holds the focus,
+      # so screen readers read it.
+      @widget = CanvasText.widget(input_purpose.terminal? ? C::GtkAccessibleRole::Terminal : C::GtkAccessibleRole::Generic)
       @area = Widget.new(C.gtk_drawing_area_new)
       @picture = Widget.new(C.gtk_picture_new)
       C.gtk_overlay_set_child(@widget, @area)
@@ -182,6 +184,7 @@ module DesktopKit
       connect_im
       connect_pointer
       connect_drops
+      bind_accessible
     end
 
     # Returns the OpenGL flavour in use, or `nil` while there is no context.
@@ -312,6 +315,7 @@ module DesktopKit
     private def destroy : Nil
       return if @widget_destroyed
       @widget_destroyed = true
+      unbind_accessible
       C.g_object_unref(@im_context)
     end
 

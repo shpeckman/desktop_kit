@@ -297,6 +297,19 @@ GtkContentFit
 gtk_picture_set_content_fit
 gtk_drawing_area_new
 
+# canvas accessible text
+GtkOverlay
+GtkAccessibleText
+GtkAccessibleTextInterface
+GtkAccessibleTextRange
+GtkAccessibleTextGranularity
+gtk_accessible_text_update_caret_position
+gtk_accessible_text_update_selection_bound
+gtk_accessible_text_update_contents
+gtk_accessible_announce
+GtkAccessibleRole
+gtk_accessible_get_accessible_role
+
 # icons from files, preferences choices, canvas offload
 gtk_image_new_from_gicon
 gtk_image_set_from_gicon

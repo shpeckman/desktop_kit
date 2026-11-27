@@ -63,4 +63,10 @@ GClassInitFunc
 GInstanceInitFunc
 g_type_query
 g_type_register_static_simple
+
+# interfaces of subclasses
+GTypeInterface
+GInterfaceInfo
+g_type_add_interface_static
+g_type_interface_peek
 g_object_new_with_properties

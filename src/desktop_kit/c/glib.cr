@@ -65,6 +65,7 @@ module DesktopKit
     fun g_quark_from_string(string : UInt8*) : UInt32
     fun g_quark_to_string(quark : UInt32) : UInt8*
     fun g_free(mem : Void*)
+    fun g_malloc_n(n_blocks : LibC::SizeT, n_block_bytes : LibC::SizeT) : Void*
     fun g_strdup(str : UInt8*) : UInt8*
     fun g_strfreev(str_array : UInt8**)
     fun g_strv_length(str_array : UInt8**) : UInt32
