@@ -121,6 +121,26 @@ module DesktopKit
 
   # A scroll over a `Canvas`.
   struct ScrollEvent
+    # The kind of device a scroll comes from.
+    enum Source : UInt8
+      Unknown
+      Wheel
+      Touchpad
+      Trackpoint
+    end
+
+    # Where a scroll is in a touchpad gesture.
+    enum Phase : UInt8
+      # The device has no gestures (a wheel).
+      None
+      # The first scroll of a gesture.
+      Began
+      # A later scroll of a gesture.
+      Continued
+      # The fingers left the touchpad; the distances are zero.
+      Ended
+    end
+
     # Returns the horizontal distance, positive to the right: wheel steps, or
     # framebuffer pixels when `#precise?`.
     getter dx : Float64
@@ -134,8 +154,16 @@ module DesktopKit
 
     getter mods : Mods
 
+    getter source : Source
+
+    getter phase : Phase
+
+    # Returns when the scroll happened, in milliseconds of the display's clock.
+    getter time : UInt32
+
     # :nodoc:
-    def initialize(@dx : Float64, @dy : Float64, @precise : Bool, @mods : Mods)
+    def initialize(@dx : Float64, @dy : Float64, @precise : Bool, @mods : Mods,
+                   @source : Source = Source::Unknown, @phase : Phase = Phase::None, @time : UInt32 = 0)
     end
   end
 end

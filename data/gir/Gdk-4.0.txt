@@ -47,6 +47,8 @@ gdk_device_get_num_lock_state
 gdk_key_event_get_level
 gdk_key_event_is_modifier
 gdk_scroll_event_get_unit
+gdk_scroll_event_is_stop
+gdk_device_get_source
 
 # keys
 gdk_keyval_name

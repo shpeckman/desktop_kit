@@ -31,6 +31,8 @@ module DesktopKit
     @drag : Drag?
     @pointer_x = 0.0
     @pointer_y = 0.0
+    @scroll_phase = ScrollEvent::Phase::None
+    @scroll_source = ScrollEvent::Source::Unknown
 
     # Tells the input method where the text cursor is, so that its popups
     # open beside it.
@@ -223,7 +225,9 @@ module DesktopKit
       Signals.connect(@motion_controller, "motion", ->(x : Float64, y : Float64) { on_mouse_motion(motion(x, y)) })
       Signals.connect(@motion_controller, "leave", -> { on_mouse_leave })
       @widget.add_controller(@motion_controller)
+      Signals.connect(@scroll_controller, "scroll-begin", -> { @scroll_phase = ScrollEvent::Phase::Began })
       Signals.connect(@scroll_controller, "scroll", ->(dx : Float64, dy : Float64) : Bool { scroll(dx, dy); true })
+      Signals.connect(@scroll_controller, "scroll-end", -> { scroll_end })
       @widget.add_controller(@scroll_controller)
     end
 
@@ -402,10 +406,40 @@ module DesktopKit
         C.gtk_event_controller_get_current_event_time(@motion_controller))
     end
 
+    # GDK input sources by `ScrollEvent::Source`.
+    private SCROLL_SOURCES = {
+      C::GdkInputSource::Mouse      => ScrollEvent::Source::Wheel,
+      C::GdkInputSource::Touchpad   => ScrollEvent::Source::Touchpad,
+      C::GdkInputSource::Trackpoint => ScrollEvent::Source::Trackpoint,
+    }
+
     private def scroll(dx : Float64, dy : Float64) : Nil
       precise = C.gtk_event_controller_scroll_get_unit(@scroll_controller).surface?
       factor = precise ? scale.to_f : 1.0
-      on_scroll(ScrollEvent.new(dx * factor, dy * factor, precise, mods(@scroll_controller)))
+      phase = @scroll_phase
+      @scroll_phase = phase.began? ? ScrollEvent::Phase::Continued : phase
+      @scroll_source = scroll_source
+      on_scroll(ScrollEvent.new(dx * factor, dy * factor, precise, mods(@scroll_controller),
+        @scroll_source, phase, C.gtk_event_controller_get_current_event_time(@scroll_controller)))
+    end
+
+    # The fingers left the touchpad: a scroll without distance ends the
+    # gesture.
+    private def scroll_end : Nil
+      return if @scroll_phase.none?
+      began = @scroll_phase.began?
+      @scroll_phase = ScrollEvent::Phase::None
+      return if began
+      on_scroll(ScrollEvent.new(0.0, 0.0, true, mods(@scroll_controller), @scroll_source,
+        ScrollEvent::Phase::Ended, C.gtk_event_controller_get_current_event_time(@scroll_controller)))
+    end
+
+    private def scroll_source : ScrollEvent::Source
+      event = C.gtk_event_controller_get_current_event(@scroll_controller)
+      return ScrollEvent::Source::Unknown if event.null?
+      device = C.gdk_event_get_device(event)
+      return ScrollEvent::Source::Unknown if device.null?
+      SCROLL_SOURCES.fetch(C.gdk_device_get_source(device), ScrollEvent::Source::Unknown)
     end
 
     private def mods(controller : Void*) : Mods

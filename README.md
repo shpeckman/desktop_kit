@@ -758,7 +758,9 @@ their number), `x`, `y`, `mods` and `time` (milliseconds of the display's
 clock, for double clicks); `DesktopKit::MouseMotionEvent` holds `x`, `y`, `mods`
 and `time`;
 `DesktopKit::ScrollEvent` holds `dx`, `dy`, `precise?` (pixel deltas from a
-touchpad rather than wheel steps) and `mods`.
+touchpad rather than wheel steps), `mods`, `source` (`Wheel`, `Touchpad`,
+`Trackpoint` or `Unknown`), `phase` (`Began`, `Continued` and `Ended` for
+touchpad gestures, the last without distance; `None` otherwise) and `time`.
 
 #### Canvas drag and drop
 

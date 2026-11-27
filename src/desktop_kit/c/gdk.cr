@@ -60,6 +60,16 @@ module DesktopKit
       Surface = 1
     end
 
+    enum GdkInputSource : Int32
+      Mouse       = 0
+      Pen         = 1
+      Keyboard    = 2
+      Touchscreen = 3
+      Touchpad    = 4
+      Trackpoint  = 5
+      TabletPad   = 6
+    end
+
     @[Flags]
     enum GdkGLAPI : UInt32
       Gl   = 1
@@ -192,6 +202,8 @@ module DesktopKit
     fun gdk_key_event_get_level(event : Void*) : UInt32
     fun gdk_key_event_is_modifier(event : Void*) : Int32
     fun gdk_scroll_event_get_unit(event : Void*) : GdkScrollUnit
+    fun gdk_scroll_event_is_stop(event : Void*) : Int32
+    fun gdk_device_get_source(device : Void*) : GdkInputSource
     fun gdk_keyval_name(keyval : UInt32) : UInt8*
     fun gdk_keyval_from_name(keyval_name : UInt8*) : UInt32
     fun gdk_keyval_to_unicode(keyval : UInt32) : UInt32
