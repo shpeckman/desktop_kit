@@ -103,12 +103,19 @@ Hooks, all called on the GTK thread:
 | `on_open(files)`           | with files to open, from `on_command_line` or the desktop |
 | `on_activate`              | at a launch without files, and on each such relaunch of a single instance |
 | `on_color_scheme(scheme)`  | after `on_startup`, then whenever light/dark changes |
+| `on_system_palette(palette)` | whenever the desktop's colors (`#system_palette`) change after startup |
 | `on_reload`                | on `#reload` and SIGUSR2                            |
 | `on_binding_failed(binding, message)` | when the desktop does not bind a global binding |
 | `on_window(window)`        | with each new window, before it is shown            |
 | `on_window_suspended(window, suspended)` | when the desktop stops or resumes showing a window (another workspace, minimized) |
 | `on_user_idle(idle)`       | when the user turns idle after `#idle_timeout`, and when they return |
 | `on_shutdown`              | when quitting, while the windows still exist        |
+
+`App#system_palette` is a `DesktopKit::SystemPalette`: the desktop's colors by
+`SystemPalette::Role` (`Background`, `Foreground`, `Accent`, `Link`,
+`Negative`, `Positive`, `SelectionBackground`, ...), read from KDE's
+`kdeglobals` on Plasma and from libadwaita's accent color elsewhere;
+`palette[role]?` is nil for a role the desktop does not share.
 
 `on_command_line` receives an `DesktopKit::CommandLine`: `#arguments` (without
 the program name), `#directory` (the launching process's working
@@ -205,7 +212,7 @@ elsewhere.
 | `Window#new_tab`                 | opens a tab after the selected one and selects it                 |
 | `Window#tabs`, `#active_tab`     | the tabs in tab bar order, the selected tab                       |
 | `Window#active_surface`          | the focused surface of the selected tab                           |
-| `Window#present`, `#close`       | brings the window to the front, closes it                         |
+| `Window#present`, `#minimize`, `#close` | brings the window to the front, asks the desktop to minimize it, closes it |
 | `Tab#surfaces`                   | the splits from left or top to right or bottom, then the floats from the bottom one up |
 | `Tab#floats`                     | the floating surfaces, from the bottom one to the top one         |
 | `Tab#active_surface`, `#zoomed?` | the focused surface, whether one surface fills the tab            |

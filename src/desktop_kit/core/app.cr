@@ -50,6 +50,8 @@ module DesktopKit
     @runtime_style = Pointer(Void).null
     @override_style = Pointer(Void).null
     @dark_handler = 0_u64
+    @accent_handler = 0_u64
+    @palette_monitor = Pointer(Void).null
     @running = Atomic(Bool).new(false)
     @ready = false
     @windows = [] of Window
@@ -96,6 +98,10 @@ module DesktopKit
       end
       status
     end
+
+    # Returns the colors of the desktop's color scheme; empty before
+    # startup and on a desktop that shares none.
+    getter system_palette : SystemPalette = SystemPalette.new
 
     # Returns whether the application is running: started up and not yet
     # shutting down.
@@ -282,6 +288,12 @@ module DesktopKit
 
     # :showdoc:
     #
+    # Called with `#system_palette` whenever it changes after startup.
+    protected def on_system_palette(palette : SystemPalette) : Nil
+    end
+
+    # :showdoc:
+    #
     # Called with each new window before it is shown, to add widgets or
     # buttons to its header bar.
     protected def on_window(window : Window) : Nil
@@ -462,6 +474,7 @@ module DesktopKit
       watch_user_idle
       # Appearance applied before connecting: no double on_color_scheme.
       @dark_handler = Signals.notify(C.adw_style_manager_get_default, "dark", -> { color_scheme_changed })
+      watch_system_palette
       on_startup
       sync_tray
       color_scheme_changed
@@ -536,6 +549,7 @@ module DesktopKit
       end
       Signals.disconnect(C.adw_style_manager_get_default, @dark_handler) unless @dark_handler == 0
       @dark_handler = 0_u64
+      unwatch_system_palette
       unless @provider.null?
         C.gtk_style_context_remove_provider_for_display(C.gdk_display_get_default, @provider)
         C.g_object_unref(@provider)
@@ -646,6 +660,39 @@ module DesktopKit
                in .dark?   then C::AdwColorScheme::ForceDark
                end
       C.adw_style_manager_set_color_scheme(C.adw_style_manager_get_default, scheme)
+    end
+
+    # Reads the system palette and follows its changes: the accent color of
+    # libadwaita and KDE's kdeglobals file.
+    private def watch_system_palette : Nil
+      @system_palette = SystemPalette.read
+      @accent_handler = Signals.notify(C.adw_style_manager_get_default, "accent-color-rgba", -> { system_palette_changed })
+      path = SystemPalette.kde_file || return
+      file = C.g_file_new_for_path(path)
+      error = Pointer(C::GError).null
+      @palette_monitor = C.g_file_monitor_file(file, C::GFileMonitorFlags::None, nil, pointerof(error))
+      C.g_object_unref(file)
+      if @palette_monitor.null?
+        Log.debug { "#{path}: #{GLibError.take(error).message}" } unless error.null?
+        return
+      end
+      Signals.connect(@palette_monitor, "changed", ->(file : Void*, other : Void*, event : Int32) { system_palette_changed })
+    end
+
+    private def unwatch_system_palette : Nil
+      Signals.disconnect(C.adw_style_manager_get_default, @accent_handler) unless @accent_handler == 0
+      @accent_handler = 0_u64
+      return if @palette_monitor.null?
+      C.g_file_monitor_cancel(@palette_monitor)
+      C.g_object_unref(@palette_monitor)
+      @palette_monitor = Pointer(Void).null
+    end
+
+    private def system_palette_changed : Nil
+      palette = SystemPalette.read
+      return if palette == @system_palette
+      @system_palette = palette
+      on_system_palette(palette)
     end
 
     private def color_scheme_changed : Nil

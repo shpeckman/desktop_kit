@@ -8,6 +8,8 @@ adw_application_new
 adw_style_manager_get_default
 adw_style_manager_get_dark
 adw_style_manager_set_color_scheme
+adw_style_manager_get_system_supports_accent_colors
+adw_style_manager_get_accent_color_rgba
 
 # windows and bars
 adw_application_window_new

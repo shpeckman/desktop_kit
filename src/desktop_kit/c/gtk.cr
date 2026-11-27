@@ -330,6 +330,7 @@ module DesktopKit
     fun gtk_window_set_resizable(window : Void*, resizable : Int32)
     fun gtk_window_maximize(window : Void*)
     fun gtk_window_unmaximize(window : Void*)
+    fun gtk_window_minimize(window : Void*)
     fun gtk_window_is_maximized(window : Void*) : Int32
     fun gtk_window_fullscreen(window : Void*)
     fun gtk_window_unfullscreen(window : Void*)

@@ -76,6 +76,14 @@ module DesktopKit
     end
 
     @[Flags]
+    enum GFileMonitorFlags : UInt32
+      WatchMounts    = 1
+      SendMoved      = 2
+      WatchHardLinks = 4
+      WatchMoves     = 8
+    end
+
+    @[Flags]
     enum GApplicationFlags : UInt32
       IsService          =   1
       IsLauncher         =   2
@@ -197,6 +205,8 @@ module DesktopKit
     fun g_subprocess_get_term_sig(subprocess : Void*) : Int32
     fun g_file_new_for_path(path : UInt8*) : Void*
     fun g_file_icon_new(file : Void*) : Void*
+    fun g_file_monitor_file(file : Void*, flags : GFileMonitorFlags, cancellable : Void*, error : GError**) : Void*
+    fun g_file_monitor_cancel(monitor : Void*) : Int32
     fun g_list_model_get_type : GType
     fun g_list_model_get_n_items(list : Void*) : UInt32
     fun g_list_model_get_item(list : Void*, position : UInt32) : Void*

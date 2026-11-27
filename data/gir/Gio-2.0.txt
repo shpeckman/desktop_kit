@@ -123,6 +123,11 @@ g_subprocess_get_term_sig
 g_file_new_for_path
 g_file_icon_new
 
+# watched files
+GFileMonitorFlags
+g_file_monitor_file
+g_file_monitor_cancel
+
 GListModel
 g_list_model_get_n_items
 g_list_model_get_item

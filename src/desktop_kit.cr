@@ -88,6 +88,7 @@ require "./desktop_kit/desktop/open_uri"
 require "./desktop_kit/wayland/user_idle"
 require "./desktop_kit/desktop/dbus"
 require "./desktop_kit/desktop/tray"
+require "./desktop_kit/desktop/system_palette"
 
 # Native application runtime: GTK 4 and libadwaita windows, tabs, splits and
 # surfaces driven by typed actions.

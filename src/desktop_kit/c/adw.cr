@@ -49,6 +49,8 @@ module DesktopKit
     fun adw_style_manager_get_default : Void*
     fun adw_style_manager_get_dark(self_ : Void*) : Int32
     fun adw_style_manager_set_color_scheme(self_ : Void*, color_scheme : AdwColorScheme)
+    fun adw_style_manager_get_system_supports_accent_colors(self_ : Void*) : Int32
+    fun adw_style_manager_get_accent_color_rgba(self_ : Void*) : GdkRGBA*
     fun adw_application_window_new(app : Void*) : Void*
     fun adw_application_window_set_content(self_ : Void*, content : Void*)
     fun adw_application_window_get_visible_dialog(self_ : Void*) : Void*

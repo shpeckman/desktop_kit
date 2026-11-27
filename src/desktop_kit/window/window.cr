@@ -428,6 +428,11 @@ module DesktopKit
       C.gtk_window_present(@widget) unless @closed
     end
 
+    # Asks the desktop to minimize the window; the desktop may refuse.
+    def minimize : Nil
+      C.gtk_window_minimize(@widget) unless @closed
+    end
+
     # Closes the window, asking the user first when one of its surfaces has
     # `Surface#confirm_close?`.
     def close : Nil
