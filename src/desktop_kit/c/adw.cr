@@ -37,6 +37,52 @@ module DesktopKit
       Destructive = 2
     end
 
+    enum AdwEasing : Int32
+      Linear           =  0
+      EaseInQuad       =  1
+      EaseOutQuad      =  2
+      EaseInOutQuad    =  3
+      EaseInCubic      =  4
+      EaseOutCubic     =  5
+      EaseInOutCubic   =  6
+      EaseInQuart      =  7
+      EaseOutQuart     =  8
+      EaseInOutQuart   =  9
+      EaseInQuint      = 10
+      EaseOutQuint     = 11
+      EaseInOutQuint   = 12
+      EaseInSine       = 13
+      EaseOutSine      = 14
+      EaseInOutSine    = 15
+      EaseInExpo       = 16
+      EaseOutExpo      = 17
+      EaseInOutExpo    = 18
+      EaseInCirc       = 19
+      EaseOutCirc      = 20
+      EaseInOutCirc    = 21
+      EaseInElastic    = 22
+      EaseOutElastic   = 23
+      EaseInOutElastic = 24
+      EaseInBack       = 25
+      EaseOutBack      = 26
+      EaseInOutBack    = 27
+      EaseInBounce     = 28
+      EaseOutBounce    = 29
+      EaseInOutBounce  = 30
+      Ease             = 31
+      EaseIn           = 32
+      EaseOut          = 33
+      EaseInOut        = 34
+    end
+
+    enum AdwAnimationState : Int32
+      Idle     = 0
+      Paused   = 1
+      Playing  = 2
+      Finished = 3
+    end
+
+    alias AdwAnimationTargetFunc = Float64, Void* -> Void
     fun adw_init
     fun adw_is_initialized : Int32
     fun adw_application_new(application_id : UInt8*, flags : GApplicationFlags) : Void*
@@ -153,5 +199,11 @@ module DesktopKit
     fun adw_about_dialog_set_issue_url(self_ : Void*, issue_url : UInt8*)
     fun adw_about_dialog_set_copyright(self_ : Void*, copyright : UInt8*)
     fun adw_about_dialog_set_license_type(self_ : Void*, license_type : GtkLicense)
+    fun adw_callback_animation_target_new(callback : AdwAnimationTargetFunc, user_data : Void*, destroy : GDestroyNotify) : Void*
+    fun adw_timed_animation_new(widget : Void*, from : Float64, to : Float64, duration : UInt32, target : Void*) : Void*
+    fun adw_timed_animation_set_easing(self_ : Void*, easing : AdwEasing)
+    fun adw_animation_play(self_ : Void*)
+    fun adw_animation_pause(self_ : Void*)
+    fun adw_animation_get_state(self_ : Void*) : AdwAnimationState
   end
 end

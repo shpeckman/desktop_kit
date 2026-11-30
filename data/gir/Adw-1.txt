@@ -134,3 +134,10 @@ adw_about_dialog_set_website
 adw_about_dialog_set_issue_url
 adw_about_dialog_set_copyright
 adw_about_dialog_set_license_type
+# animations
+adw_callback_animation_target_new
+adw_timed_animation_new
+adw_timed_animation_set_easing
+adw_animation_play
+adw_animation_pause
+adw_animation_get_state

@@ -23,8 +23,15 @@ module DesktopKit
   # A `Divider` per pane keeps the pane position and the split ratio in step:
   # when the pane's size limits change it applies the ratio, and when only the
   # position changed (a drag) it stores the new ratio with `#store_ratio`,
-  # which does not rebuild. Dividers touch GTK only from idle callbacks, which
-  # are cancelled before their pane goes away.
+  # which does not rebuild. Dividers touch GTK only from idle callbacks and
+  # their animation, which are cancelled before their pane goes away.
+  #
+  # `#resize` takes a tree that differs only in its ratios without a
+  # rebuild: the dividers whose ratio changed animate from where they are
+  # to the new one (`AdwTimedAnimation`, skipped when the desktop turns
+  # animations off), and ignore their pane's changes while it runs. The tree
+  # holds the targets at once, so a resize during an animation adds to the
+  # target.
   class SplitView
     getter root : Widget
 
@@ -79,6 +86,23 @@ module DesktopKit
 
     def pending? : Bool
       @rebuild != 0
+    end
+
+    # Takes *tree* and moves the dividers to its ratios over *duration*
+    # when it differs from `#tree` only in them; else, or for a zero
+    # *duration*, sets it as `#tree=` does.
+    def resize(tree : SplitTree(Surface), duration : Time::Span) : SplitTree(Surface)
+      unless duration.positive? && !@destroyed && !pending? && tree.same_shape?(@tree)
+        return self.tree = tree
+      end
+      old = @tree
+      @tree = tree
+      ms = duration.total_milliseconds.round.to_u32
+      @dividers.each do |divider|
+        ratio = tree[divider.handle].as(SplitTree::Split).ratio
+        divider.animate(ratio, ms) unless ratio == old[divider.handle].as(SplitTree::Split).ratio
+      end
+      tree
     end
 
     # Takes *tree*, which differs from `#tree` at most in the shown
@@ -283,11 +307,17 @@ module DesktopKit
       # Smallest ratio change worth storing.
       EPSILON = 0.001
 
+      # Moves the divider to the animation's ratio.
+      private STEP = ->(ratio : Float64, data : Void*) { Handles.get(data, Divider).step(ratio) }
+
+      getter handle : Int32
+
       @settle = 0_u32
       @alive = true
       @min = -1
       @max = -1
       @position = -1
+      @animation = Pointer(Void).null
 
       def initialize(@view : SplitView, @paned : Void*, @handle : Int32, @orientation : C::GtkOrientation)
         Signals.notify(@paned, "min-position", -> { schedule })
@@ -299,6 +329,7 @@ module DesktopKit
         @alive = false
         Idle.cancel(@settle) unless @settle == 0
         @settle = 0_u32
+        stop_animation
       end
 
       # Cancels the divider and unparents the pane's children.
@@ -308,6 +339,41 @@ module DesktopKit
         C.gtk_paned_set_end_child(@paned, nil)
       end
 
+      # Moves the divider from where it is to *ratio* over *ms* milliseconds;
+      # an unallocated pane takes the ratio when it is allocated.
+      def animate(ratio : Float64, ms : UInt32) : Nil
+        return unless @alive
+        size = self.size || return
+        stop_animation
+        from = (C.gtk_paned_get_position(@paned) / size).clamp(0.0, 1.0)
+        target = C.adw_callback_animation_target_new(STEP, Handles.retain(self), Handles::RELEASE)
+        @animation = C.adw_timed_animation_new(@paned, from, ratio, ms, target)
+        C.adw_timed_animation_set_easing(@animation, C::AdwEasing::EaseOutCubic)
+        C.adw_animation_play(@animation)
+      end
+
+      protected def step(ratio : Float64) : Nil
+        return unless @alive
+        size = self.size || return
+        @min = int_property("min-position")
+        @max = int_property("max-position")
+        @position = (size * ratio).round.to_i.clamp(@min, Math.max(@min, @max))
+        C.gtk_paned_set_position(@paned, @position)
+      end
+
+      private def animating? : Bool
+        !@animation.null? && C.adw_animation_get_state(@animation).playing?
+      end
+
+      # Stops the animation and drops it, and with it its hold on the
+      # divider.
+      private def stop_animation : Nil
+        return if @animation.null?
+        C.adw_animation_pause(@animation)
+        C.g_object_unref(@animation)
+        @animation = Pointer(Void).null
+      end
+
       private def schedule : Nil
         return if !@alive || @settle != 0
         @settle = Idle.add { settle }
@@ -315,16 +381,13 @@ module DesktopKit
 
       private def settle : Nil
         @settle = 0_u32
-        return unless @alive
+        # The animation owns the position while it runs.
+        return if !@alive || animating?
         ratio = @view.ratio(@handle) || return
+        size = self.size || return
         min = int_property("min-position")
         max = int_property("max-position")
         position = C.gtk_paned_get_position(@paned)
-        # `max-position` Int32::MAX = pane not allocated yet.
-        return if max == Int32::MAX
-        # Full size = `max-position` + end child's minimum.
-        size = max + end_minimum
-        return if size <= 0
         if min != @min || max != @max
           @min, @max = min, max
           @position = (size * ratio).round.to_i.clamp(min, Math.max(min, max))
@@ -334,6 +397,16 @@ module DesktopKit
           stored = position / size
           @view.store_ratio(@handle, stored) if (stored - ratio).abs >= EPSILON
         end
+      end
+
+      # The pane's full size along its axis, nil before it is allocated.
+      private def size : Int32?
+        max = int_property("max-position")
+        # `max-position` Int32::MAX = pane not allocated yet.
+        return if max == Int32::MAX
+        # Full size = `max-position` + end child's minimum.
+        size = max + end_minimum
+        size if size > 0
       end
 
       private def end_minimum : Int32

@@ -412,7 +412,7 @@ module DesktopKit
       delta = -delta if direction.left? || direction.up?
       resized = tree.resize(handle, layout, delta)
       return false if resized == tree
-      @view.tree = resized
+      @view.resize(resized, @app.split_animation)
       true
     end
 
@@ -429,7 +429,7 @@ module DesktopKit
     protected def equalize : Bool
       tree = @view.tree
       return false unless tree.split?
-      @view.tree = tree.equalize
+      @view.resize(tree.equalize, @app.split_animation)
       true
     end
 

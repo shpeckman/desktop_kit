@@ -269,6 +269,19 @@ describe DesktopKit::SplitTree do
     tree.to_s.should start_with("split (layout: horizontal, ratio: 0.25)")
   end
 
+  it "tells trees that differ only in their ratios" do
+    tree = grid
+    tree.same_shape?(tree).should be_true
+    tree.same_shape?(tree.equalize).should be_true
+    tree.same_shape?(tree.resize(handle(tree, "B"), :horizontal, 0.1)).should be_true
+    tree.same_shape?(tree.swap(handle(tree, "A"), handle(tree, "D"))).should be_false
+    tree.same_shape?(tree.zoom(handle(tree, "A"))).should be_false
+    tree.same_shape?(tree.remove(handle(tree, "D"))).should be_false
+    tree.same_shape?(ab.split(handle(ab, "A"), :right, "C", 0.8)).should be_false
+    tree = stacked
+    tree.same_shape?(tree.show(handle(tree, "B"), 0)).should be_false
+  end
+
   it "computes slots on the unit square" do
     slots = grid.spatial
     tree = grid

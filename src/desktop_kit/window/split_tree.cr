@@ -126,6 +126,19 @@ module DesktopKit
       @nodes.same?(other.nodes) && @zoomed == other.zoomed
     end
 
+    # Whether *other* differs from this tree at most in the ratios of its
+    # splits: the same layouts, views, shown views and zoom at the same
+    # handles.
+    def same_shape?(other : SplitTree(V)) : Bool
+      return false unless @zoomed == other.zoomed && @nodes.size == other.nodes.size
+      return true if @nodes.same?(other.nodes)
+      @nodes.each_index.all? do |index|
+        node = @nodes.unsafe_fetch(index)
+        peer = other.nodes.unsafe_fetch(index)
+        node.is_a?(Split) && peer.is_a?(Split) ? node.copy_with(ratio: peer.ratio) == peer : node == peer
+      end
+    end
+
     # Returns the view at *handle*, the shown one of a stack. Raises
     # `ArgumentError` when it is a split.
     def view(handle : Int32) : V
