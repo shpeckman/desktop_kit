@@ -318,6 +318,7 @@ gtk_label_set_width_chars
 gtk_widget_get_halign
 gtk_widget_get_valign
 gtk_widget_queue_resize
+gtk_widget_queue_allocate
 gtk_editable_set_width_chars
 
 # file, color and font choosers

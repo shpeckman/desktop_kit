@@ -168,6 +168,34 @@ describe "floating surfaces" do
     end
   end
 
+  it "moves and resizes a float over the split animation" do
+    app = TestApp.new
+    app.split_animation = 600.milliseconds
+    run_steps(app) do
+      window, tab, _, second = two_splits(app)
+      second.float.should be_true
+      settle
+      width = overlay(tab).width
+      start = second.@host.width
+      trigger(window, Action::ResizeSplit.new(:right, 120_u32))
+      target = (bounds(second).width * width).round.to_i
+      target.should be > start
+      eventually { start < second.@host.width < target }.should be_true
+      # A move during the resize goes on from where the float shows.
+      left = position(second, tab)[0]
+      trigger(window, Action::MoveFloat.new(:left, 60_u32))
+      x = (bounds(second).x * width).round.to_i
+      eventually { x < position(second, tab)[0] < left }.should be_true
+      eventually { second.@host.width == target && position(second, tab)[0] == x }.should be_true
+      # Placing the float stops its motion at once.
+      trigger(window, Action::ResizeSplit.new(:left, 120_u32))
+      second.float(Bounds.new(0.05, 0.1, bounds(second).width, bounds(second).height)).should be_true
+      settle(50.milliseconds)
+      second.@host.width.should eq (bounds(second).width * width).round.to_i
+      position(second, tab)[0].should eq (0.05 * width).round.to_i
+    end
+  end
+
   it "raises the focused float above the others" do
     app = TestApp.new
     run_steps(app) do

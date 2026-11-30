@@ -533,6 +533,7 @@ module DesktopKit
     fun gtk_widget_get_halign(widget : Void*) : GtkAlign
     fun gtk_widget_get_valign(widget : Void*) : GtkAlign
     fun gtk_widget_queue_resize(widget : Void*)
+    fun gtk_widget_queue_allocate(widget : Void*)
     fun gtk_editable_set_width_chars(editable : Void*, n_chars : Int32)
     fun gtk_file_dialog_new : Void*
     fun gtk_file_dialog_set_title(self_ : Void*, title : UInt8*)

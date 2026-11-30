@@ -40,9 +40,10 @@ module DesktopKit
     # nil keeps it running until `#quit`.
     getter quit_delay : Time::Span? = Time::Span.zero
 
-    # How long `Action::ResizeSplit` and `Action::EqualizeSplits` take to
-    # move a split's divider; zero moves it at once. Animations stay off
-    # while the desktop turns them off.
+    # How long `Action::ResizeSplit`, `Action::EqualizeSplits` and
+    # `Action::MoveFloat` take to move a split's divider or to move or
+    # resize a float; zero changes them at once.
+    # Animations stay off while the desktop turns them off.
     property split_animation : Time::Span = Time::Span.zero
 
     @@current = Atomic(App?).new(nil)

@@ -32,6 +32,11 @@ module DesktopKit
   # animations off), and ignore their pane's changes while it runs. The tree
   # holds the targets at once, so a resize during an animation adds to the
   # target.
+  #
+  # `#resize` with floats moves each float whose bounds changed from where it
+  # shows to its new bounds the same way: a `FloatMotion` per float, which
+  # `#place` asks for the bounds in between. `#floats=` stops the motions of
+  # floats that left or took other bounds.
   class SplitView
     getter root : Widget
 
@@ -46,6 +51,7 @@ module DesktopKit
     @rebuild = 0_u32
     @dividers = [] of Divider
     @stacks = [] of StackBox
+    @motions = {} of Surface => FloatMotion
     @destroyed = false
     # Whether the tiles show a zoom, as of the last rebuild.
     @zoomed = false
@@ -64,7 +70,29 @@ module DesktopKit
     def floats=(floats : Array(Tab::Floating)) : Array(Tab::Floating)
       old = @floats
       @floats = floats
-      sync_floats(old) unless @destroyed
+      unless @destroyed
+        drop_motions
+        sync_floats(old)
+      end
+      floats
+    end
+
+    # Takes *floats* and moves each float whose bounds changed to its new
+    # bounds over *duration* when they hold the surfaces of `#floats` in the
+    # same order; else, or for a zero *duration*, sets them as `#floats=`
+    # does.
+    def resize(floats : Array(Tab::Floating), duration : Time::Span) : Array(Tab::Floating)
+      return self.floats = floats unless duration.positive? && !@destroyed && same_order?(floats)
+      old = @floats
+      @floats = floats
+      ms = duration.total_milliseconds.round.to_u32
+      floats.each_with_index do |float, index|
+        was = old.unsafe_fetch(index).bounds
+        next if float.bounds == was
+        surface = float.surface
+        from = @motions.delete(surface).try { |motion| motion.stop; motion.bounds } || was
+        @motions[surface] = FloatMotion.new(@root, surface.host, from, float.bounds, ms)
+      end
       floats
     end
 
@@ -134,6 +162,8 @@ module DesktopKit
       @dividers.each(&.cancel)
       @dividers.clear
       @stacks.clear
+      @motions.each_value(&.stop)
+      @motions.clear
     end
 
     # Takes every widget out of the view now and rebuilds it on an idle, so
@@ -214,15 +244,24 @@ module DesktopKit
       sync_draggable unless @floats.size == old.size
     end
 
-    private def same_order?(old : Array(Tab::Floating)) : Bool
-      @floats.size == old.size && @floats.each_index.all? { |index| @floats.unsafe_fetch(index).surface == old.unsafe_fetch(index).surface }
+    private def same_order?(other : Array(Tab::Floating)) : Bool
+      @floats.size == other.size && @floats.each_index.all? { |index| @floats.unsafe_fetch(index).surface == other.unsafe_fetch(index).surface }
+    end
+
+    # Stops the motions of the floats that left or took other bounds.
+    private def drop_motions : Nil
+      @motions.reject! do |surface, motion|
+        stale = @floats.none? { |float| float.surface == surface && float.bounds == motion.target }
+        motion.stop if stale
+        stale
+      end
     end
 
     # Allocates the float host *child* its bounds in pixels of the overlay,
     # no smaller than its minimum and inside the overlay where it fits.
     private def place(child : Widget, allocation : Void*) : Bool
       float = @floats.find { |float| float.surface.host == child } || return false
-      bounds = float.bounds
+      bounds = @motions[float.surface]?.try(&.bounds) || float.bounds
       min_width, min_height = minimum(child)
       area_width, area_height = @root.width, @root.height
       width = Math.max(min_width, Math.min((bounds.width * area_width).round.to_i, area_width))
@@ -423,6 +462,52 @@ module DesktopKit
         C.g_value_init(pointerof(value), C::TYPE_INT)
         C.g_object_get_property(@paned, name, pointerof(value))
         C.g_value_get_int(pointerof(value))
+      end
+    end
+
+    # Moves the shown bounds of a float from *from* to *target*: an
+    # animation of the progress from 0 to 1 on the float's host, each step
+    # laying out the overlay again.
+    private class FloatMotion
+      # Takes the animation's progress.
+      private STEP = ->(progress : Float64, data : Void*) { Handles.get(data, FloatMotion).step(progress) }
+
+      getter target : Bounds
+
+      @progress = 0.0
+      @animation = Pointer(Void).null
+
+      def initialize(@overlay : Widget, host : Widget, @from : Bounds, @target : Bounds, ms : UInt32)
+        callback = C.adw_callback_animation_target_new(STEP, Handles.retain(self), Handles::RELEASE)
+        @animation = C.adw_timed_animation_new(host, 0.0, 1.0, ms, callback)
+        C.adw_timed_animation_set_easing(@animation, C::AdwEasing::EaseOutCubic)
+        C.adw_animation_play(@animation)
+      end
+
+      # The bounds shown now.
+      def bounds : Bounds
+        progress = @progress
+        return @target if progress >= 1.0
+        Bounds.new(
+          @from.x + (@target.x - @from.x) * progress,
+          @from.y + (@target.y - @from.y) * progress,
+          @from.width + (@target.width - @from.width) * progress,
+          @from.height + (@target.height - @from.height) * progress)
+      end
+
+      # Stops the animation where it is and drops it, and with it its hold
+      # on the motion.
+      def stop : Nil
+        return if @animation.null?
+        C.adw_animation_pause(@animation)
+        C.g_object_unref(@animation)
+        @animation = Pointer(Void).null
+      end
+
+      protected def step(progress : Float64) : Nil
+        return if @animation.null?
+        @progress = progress
+        C.gtk_widget_queue_allocate(@overlay)
       end
     end
   end

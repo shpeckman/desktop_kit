@@ -152,8 +152,9 @@ These methods are callable from any thread:
 - `#quit_delay=` sets how long the application keeps running after its
   last window closes: zero, the default, quits right away; a window that
   opens in time keeps it running; `nil` runs until `#quit`.
-- `#split_animation=` sets how long `ResizeSplit` and `EqualizeSplits`
-  take to move a split's divider; zero, the default, moves it at once.
+- `#split_animation=` sets how long `ResizeSplit`, `EqualizeSplits` and
+  `MoveFloat` take to move a split's divider or to move or resize a float;
+  zero, the default, changes them at once.
   The desktop's animation setting (reduced motion) turns it off.
 - `#config_errors=` shows a list of configuration errors in a dialog that
   offers to reload or to ignore them; an empty list closes it. Errors set
@@ -974,8 +975,8 @@ fullscreen. A window that is not on screen yet opens at that size. `SetWindowThe
 in; `MoveFloat` moves a float by *amount* pixels, stopping at the tab's
 edges. `ResizeSplit` moves the divider of the nearest split along
 *direction*'s axis; on a float it grows it to the right or down and shrinks
-it to the left or up, its top-left corner kept. Splits move over the
-application's `#split_animation`. `Surface#grows?(direction)`
+it to the left or up, its top-left corner kept. Splits move, and floats
+move and resize, over the application's `#split_animation`. `Surface#grows?(direction)`
 tells whether that makes the surface larger.
 `GotoTab` counts from 0 and also takes `GotoTab::PREVIOUS`, `NEXT` and
 `LAST`; previous and next wrap around, as `MoveTab` does. `GotoStacked`

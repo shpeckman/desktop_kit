@@ -63,20 +63,20 @@ module DesktopKit
     end
 
     # Moves the floating *surface* to *bounds*, kept inside the tab area,
-    # without rebuilding the splits.
-    protected def place_float(surface : Surface, bounds : Bounds) : Bool
+    # over *duration*, without rebuilding the splits.
+    protected def place_float(surface : Surface, bounds : Bounds, duration : Time::Span = Time::Span.zero) : Bool
       floats = @view.floats
       index = floats.index { |float| float.surface == surface } || return false
       bounds = bounds.clamped
       return true if floats.unsafe_fetch(index).bounds == bounds
       floats = floats.dup
       floats[index] = Floating.new(surface, bounds)
-      @view.floats = floats
+      @view.resize(floats, duration)
       true
     end
 
-    # Moves the floating *surface* by *amount* pixels in *direction*; false
-    # when it cannot move further.
+    # Moves the floating *surface* by *amount* pixels in *direction* over
+    # the application's split animation; false when it cannot move further.
     protected def move_float(surface : Surface, direction : Direction, amount : UInt32) : Bool
       float = floating(surface) || return false
       width, height = root.width, root.height
@@ -90,12 +90,12 @@ module DesktopKit
         in .down?  then float.bounds.moved(0.0, step / height)
         end
       return false if moved == float.bounds
-      place_float(surface, moved)
+      place_float(surface, moved, @app.split_animation)
     end
 
     # Grows the floating *surface* by *amount* pixels to the right or down,
-    # or shrinks it to the left or up, down to its minimum size; its top-left
-    # corner stays.
+    # or shrinks it to the left or up, down to its minimum size, over the
+    # application's split animation; its top-left corner stays.
     protected def resize_float(surface : Surface, direction : Direction, amount : UInt32) : Bool
       float = floating(surface) || return false
       width, height = root.width, root.height
@@ -110,7 +110,7 @@ module DesktopKit
         in .down?  then float.bounds.resized(0.0, step / height, min_width, min_height)
         end
       return false if resized == float.bounds
-      place_float(surface, resized)
+      place_float(surface, resized, @app.split_animation)
     end
 
     # The smallest width and height of *surface* in fractions of the tab
