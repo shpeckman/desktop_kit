@@ -1,10 +1,14 @@
 # examples/dialogs.cr
 #
-# A notes window whose header bar asks the user things: rename the window
+# A notes window whose shortcuts ask the user things: rename the window
 # in a prompt, clear the note after a destructive confirmation, send a
 # desktop notification, show a toast and open a link.
 #
 #   crystal run examples/dialogs.cr
+#
+# Shift+Ctrl+R renames the window, Shift+Ctrl+L clears the note,
+# Shift+Ctrl+T shows a toast, Shift+Ctrl+N sends a notification and
+# Shift+Ctrl+O opens crystal-lang.org.
 #
 # Dropping files on the note inserts their paths; dropped text is inserted
 # as is.
@@ -26,13 +30,14 @@ module Dialogs
   DesktopKit.action Toast, "toast", scope: :window
   DesktopKit.action Notify, "notify", scope: :window
 
-  # Icons, tooltips and actions of the header bar buttons.
-  BUTTONS = [
-    {"document-edit-symbolic", "Rename Window", Rename.new},
-    {"edit-clear-all-symbolic", "Clear Note", Clear.new},
-    {"chat-message-new-symbolic", "Show Toast", Toast.new},
-    {"preferences-system-notifications-symbolic", "Send Notification", Notify.new},
-    {"web-browser-symbolic", "Open crystal-lang.org", DesktopKit::Action::OpenUrl.new("https://crystal-lang.org")},
+  # The shortcuts of the actions.
+  BINDINGS = [
+    DesktopKit::Binding.new("ctrl+shift+r", Rename.new),
+    DesktopKit::Binding.new("ctrl+shift+l", Clear.new),
+    DesktopKit::Binding.new("ctrl+shift+t", Toast.new),
+    DesktopKit::Binding.new("ctrl+shift+n", Notify.new),
+    DesktopKit::Binding.new("ctrl+shift+o", DesktopKit::Action::OpenUrl.new("https://crystal-lang.org")),
+    DesktopKit::Binding.new("ctrl+q", DesktopKit::Action::Quit.new),
   ]
 
   # A text view that takes dropped files and text.
@@ -76,16 +81,11 @@ module Dialogs
     end
 
     protected def on_startup : Nil
-      self.bindings = [DesktopKit::Binding.new("ctrl+q", DesktopKit::Action::Quit.new)]
+      self.bindings = BINDINGS
     end
 
     protected def on_activate : Nil
       new_window
-    end
-
-    protected def on_window(window : DesktopKit::Window) : Nil
-      window.subtitle = "Drop files or text on the note"
-      BUTTONS.each { |icon, tooltip, action| window.pack_start(action, icon, tooltip) }
     end
 
     protected def perform(target : DesktopKit::Window, action : Rename) : Bool

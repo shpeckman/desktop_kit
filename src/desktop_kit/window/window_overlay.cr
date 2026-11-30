@@ -1,8 +1,8 @@
 # src/desktop_kit/window/window_overlay.cr
 module DesktopKit
   class Window
-    # Content shown over a window's tabs, splits and pane headers, below
-    # its header bar, at a rectangle the application places.
+    # Content shown over a window's tabs and splits, at a rectangle the
+    # application places.
     #
     # Input inside the rectangle goes to the content; elsewhere it reaches
     # the splits underneath, unless the overlay is `#modal?`. Overlays

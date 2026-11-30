@@ -7,13 +7,6 @@ module DesktopKit
   @[Link(pkg_config: "gobject-2.0")]
   lib C
     @[Flags]
-    enum GBindingFlags : UInt32
-      Bidirectional = 1
-      SyncCreate    = 2
-      InvertBoolean = 4
-    end
-
-    @[Flags]
     enum GConnectFlags : UInt32
       After   = 1
       Swapped = 2
@@ -64,7 +57,6 @@ module DesktopKit
     fun g_object_set_property(object : Void*, property_name : UInt8*, value : Void*)
     fun g_object_get_property(object : Void*, property_name : UInt8*, value : Void*)
     fun g_object_notify(object : Void*, property_name : UInt8*)
-    fun g_object_bind_property(source : Void*, source_property : UInt8*, target : Void*, target_property : UInt8*, flags : GBindingFlags) : Void*
     fun g_object_weak_ref(object : Void*, notify : GWeakNotify, data : Void*)
     fun g_object_weak_unref(object : Void*, notify : GWeakNotify, data : Void*)
     fun g_signal_connect_data(instance : Void*, detailed_signal : UInt8*, c_handler : GCallback, data : Void*, destroy_data : GClosureNotify, connect_flags : GConnectFlags) : LibC::ULong

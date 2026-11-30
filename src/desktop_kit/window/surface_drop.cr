@@ -18,9 +18,7 @@ module DesktopKit
 
     @handle_source = Pointer(Void).null
 
-    @header_source = Pointer(Void).null
-
-    # Drags the pane header of a floating surface to move it.
+    # Drags the handle of a floating surface to move it.
     @float_move = Pointer(Void).null
 
     # The corner a floating surface is resized by.
@@ -29,21 +27,26 @@ module DesktopKit
     # The pointer in the tab area and the bounds as a float drag began.
     @float_drag : {Float64, Float64, Float64, Float64, Bounds}? = nil
 
+    # Whether the surface shares its split with others it can be dragged
+    # onto.
+    @draggable = false
+
     protected def draggable=(draggable : Bool) : Bool
-      @handle.visible = draggable
+      @draggable = draggable
+      @handle.visible = draggable || @floating
       draggable
     end
 
     # Styles the surface as a float or a split: a float always shows its
-    # header, which moves it instead of carrying it onto other surfaces,
-    # shows the resize grip and refuses surfaces dropped on it.
+    # drag handle, which moves it instead of carrying it onto other
+    # surfaces, shows the resize grip and refuses surfaces dropped on it.
     protected def floating=(floating : Bool) : Bool
       return floating if @closed || floating == @floating
       @floating = floating
       floating ? @host.add_css_class("floating") : @host.remove_css_class("floating")
-      apply_style(@app.window_style)
+      @handle.visible = @draggable || floating
       split_phase = floating ? C::GtkPropagationPhase::None : C::GtkPropagationPhase::Bubble
-      C.gtk_event_controller_set_propagation_phase(@header_source, split_phase)
+      C.gtk_event_controller_set_propagation_phase(@handle_source, split_phase)
       C.gtk_event_controller_set_propagation_phase(@surface_drop_target, split_phase)
       C.gtk_event_controller_set_propagation_phase(@float_move, floating ? C::GtkPropagationPhase::Bubble : C::GtkPropagationPhase::None)
       @float_grip.visible = floating
@@ -61,8 +64,8 @@ module DesktopKit
       }.min_by(&.[1])[0]
     end
 
-    # Lets the drag handle and the pane header carry the surface id onto
-    # other surfaces, the header and the grip of a float move and resize it,
+    # Lets the drag handle carry the surface id onto other surfaces, the
+    # handle and the grip of a float move and resize it,
     # and hands files and text dropped on the surface to the content.
     private def install_drag_and_drop : Nil
       value = C::GValue.new
@@ -70,12 +73,10 @@ module DesktopKit
       C.g_value_set_uint64(pointerof(value), @id)
       provider = C.gdk_content_provider_new_for_value(pointerof(value))
       C.g_value_unset(pointerof(value))
-      # Header buttons claim their clicks: drags start from free header area.
       @handle_source = drag_source(@handle, provider)
-      @header_source = drag_source(@header, provider)
       C.g_object_unref(provider)
 
-      @float_move = float_drag(@header, resize: false)
+      @float_move = float_drag(@handle, resize: false)
       C.gtk_event_controller_set_propagation_phase(@float_move, C::GtkPropagationPhase::None)
       @float_grip.add_css_class("surface-float-grip")
       @float_grip.cursor_name = "se-resize"

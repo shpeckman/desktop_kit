@@ -14,12 +14,6 @@ module DesktopKit
       ForceDark   = 4
     end
 
-    enum AdwToolbarStyle : Int32
-      Flat         = 0
-      Raised       = 1
-      RaisedBorder = 2
-    end
-
     @[Flags]
     enum AdwTabViewShortcuts : UInt32
       ControlTab           =    1
@@ -54,27 +48,9 @@ module DesktopKit
     fun adw_application_window_new(app : Void*) : Void*
     fun adw_application_window_set_content(self_ : Void*, content : Void*)
     fun adw_application_window_get_visible_dialog(self_ : Void*) : Void*
-    fun adw_toolbar_view_new : Void*
-    fun adw_toolbar_view_set_content(self_ : Void*, content : Void*)
-    fun adw_toolbar_view_add_top_bar(self_ : Void*, widget : Void*)
-    fun adw_toolbar_view_set_top_bar_style(self_ : Void*, style : AdwToolbarStyle)
-    fun adw_toolbar_view_set_reveal_top_bars(self_ : Void*, reveal : Int32)
-    fun adw_header_bar_new : Void*
-    fun adw_header_bar_pack_start(self_ : Void*, child : Void*)
-    fun adw_header_bar_pack_end(self_ : Void*, child : Void*)
-    fun adw_header_bar_remove(self_ : Void*, child : Void*)
-    fun adw_header_bar_set_show_start_title_buttons(self_ : Void*, setting : Int32)
-    fun adw_header_bar_set_show_end_title_buttons(self_ : Void*, setting : Int32)
-    fun adw_header_bar_set_title_widget(self_ : Void*, title_widget : Void*)
-    fun adw_window_title_new(title : UInt8*, subtitle : UInt8*) : Void*
-    fun adw_window_title_set_title(self_ : Void*, title : UInt8*)
-    fun adw_window_title_set_subtitle(self_ : Void*, subtitle : UInt8*)
     fun adw_bin_new : Void*
     fun adw_bin_set_child(self_ : Void*, child : Void*)
     fun adw_bin_get_child(self_ : Void*) : Void*
-    fun adw_tab_bar_new : Void*
-    fun adw_tab_bar_set_view(self_ : Void*, view : Void*)
-    fun adw_tab_bar_set_autohide(self_ : Void*, autohide : Int32)
     fun adw_tab_view_get_type : GType
     fun adw_tab_view_new : Void*
     fun adw_tab_view_set_shortcuts(self_ : Void*, shortcuts : AdwTabViewShortcuts)
@@ -130,9 +106,6 @@ module DesktopKit
     fun adw_dialog_set_content_width(self_ : Void*, content_width : Int32)
     fun adw_dialog_set_content_height(self_ : Void*, content_height : Int32)
     fun adw_tab_page_set_icon(self_ : Void*, icon : Void*)
-    fun adw_toolbar_view_remove(self_ : Void*, widget : Void*)
-    fun adw_header_bar_set_show_title(self_ : Void*, show_title : Int32)
-    fun adw_tab_bar_set_expand_tabs(self_ : Void*, expand_tabs : Int32)
     fun adw_tab_page_set_loading(self_ : Void*, loading : Int32)
     fun adw_banner_new(title : UInt8*) : Void*
     fun adw_banner_set_title(self_ : Void*, title : UInt8*)

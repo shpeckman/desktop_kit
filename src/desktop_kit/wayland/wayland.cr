@@ -76,7 +76,6 @@ module DesktopKit
     # Event opcodes.
     REGISTRY_GLOBAL             = 0_u32
     EFFECT_MANAGER_CAPABILITIES = 0_u32
-    DECORATION_DEFAULT_MODE     = 0_u32
     TOKEN_DONE                  = 0_u32
     IDLE_IDLED                  = 0_u32
     IDLE_RESUMED                = 1_u32
@@ -254,8 +253,6 @@ module DesktopKit
       getter idle_notifier : Proxy?
       getter kde_blur : Proxy?
       getter? blur = false
-      # The compositor's preferred `org_kde_kwin_server_decoration` mode.
-      getter default_mode : UInt32?
 
       def initialize(display : Void*)
         @wl_display = C.gdk_wayland_display_get_wl_display(display)
@@ -271,7 +268,7 @@ module DesktopKit
           offered[String.new(args[1].s)] = {args[0].u, args[2].u}
         end
         # Roundtrip 1: registry `global` events. Roundtrip 2: first events of
-        # the bound globals (blur capabilities, default decoration mode).
+        # the bound globals (blur capabilities).
         # Then proxies move to GTK's default queue.
         Wl.wl_display_roundtrip_queue(@wl_display, queue)
         bound = GLOBALS.compact_map { |iface| bind(registry, offered, iface) }
@@ -303,7 +300,6 @@ module DesktopKit
           @kde_blur = proxy
         when .decoration_manager?
           @decoration = proxy
-          proxy.listen { |opcode, args| @default_mode = args[0].u if opcode == DECORATION_DEFAULT_MODE }
         end
         proxy
       end

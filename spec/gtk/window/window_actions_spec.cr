@@ -158,9 +158,7 @@ describe "window actions" do
   it "opens a window at the size its surface asks for" do
     app = TestApp.new
     run_steps(app) do
-      app.window_style = DesktopKit::WindowStyle.new(header_bar: false)
       window = app.new_window
-      window.decoration = :none
       trigger(window, DesktopKit::Action::SizeLimit.new(0, 0, 0, 0))
       host = window.active_surface.not_nil!.@host
       trigger(window, DesktopKit::Action::ResizeWindow.new(120, 60))
@@ -174,9 +172,7 @@ describe "window actions" do
   it "keeps a window the user can't resize at the size its surface asks for" do
     app = TestApp.new
     run_steps(app) do
-      app.window_style = DesktopKit::WindowStyle.new(header_bar: false)
       window = app.new_window
-      window.decoration = :none
       window.resizable = false
       trigger(window, DesktopKit::Action::SizeLimit.new(0, 0, 0, 0))
       first = window.active_surface.not_nil!

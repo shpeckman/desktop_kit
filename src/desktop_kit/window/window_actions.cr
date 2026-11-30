@@ -9,16 +9,6 @@ module DesktopKit
       self.fullscreen = !fullscreen?
     end
 
-    # Hides the decorations, or restores the ones they replaced.
-    protected def toggle_decorations : Nil
-      if @decoration.none?
-        self.decoration = @restored_decoration
-      else
-        @restored_decoration = @decoration
-        self.decoration = :none
-      end
-    end
-
     # Opens a command palette over *commands*, showing the shortcuts of
     # *bindings*, or closes the open one.
     protected def toggle_command_palette(commands : Array(Command), bindings : Array(Binding)) : Nil
@@ -131,11 +121,6 @@ module DesktopKit
 
     protected def perform(target : Window, action : Action::ToggleFullscreen) : Bool
       target.toggle_fullscreen
-      true
-    end
-
-    protected def perform(target : Window, action : Action::ToggleWindowDecorations) : Bool
-      target.toggle_decorations
       true
     end
 

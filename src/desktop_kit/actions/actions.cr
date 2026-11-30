@@ -47,8 +47,6 @@ module DesktopKit
 
     DesktopKit.action ToggleFullscreen, "toggle-fullscreen", scope: :window
 
-    DesktopKit.action ToggleWindowDecorations, "toggle-window-decorations", scope: :window
-
     # Shows or hides the overview of the window's tabs.
     DesktopKit.action ToggleTabOverview, "toggle-tab-overview", scope: :window
 

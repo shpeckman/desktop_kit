@@ -25,11 +25,6 @@ module DesktopKit
       Idle    = 8
     end
 
-    enum GtkPackType : Int32
-      Start = 0
-      End   = 1
-    end
-
     enum GtkPropagationPhase : Int32
       None    = 0
       Capture = 1
@@ -367,7 +362,6 @@ module DesktopKit
     fun gtk_box_append(box : Void*, child : Void*)
     fun gtk_box_remove(box : Void*, child : Void*)
     fun gtk_box_insert_child_after(box : Void*, child : Void*, sibling : Void*)
-    fun gtk_window_controls_new(side : GtkPackType) : Void*
     fun gtk_label_new(str : UInt8*) : Void*
     fun gtk_label_set_text(self_ : Void*, str : UInt8*)
     fun gtk_entry_new : Void*
@@ -375,11 +369,7 @@ module DesktopKit
     fun gtk_editable_get_text(editable : Void*) : UInt8*
     fun gtk_editable_set_text(editable : Void*, text : UInt8*)
     fun gtk_button_new_from_icon_name(icon_name : UInt8*) : Void*
-    fun gtk_menu_button_new : Void*
-    fun gtk_menu_button_set_menu_model(menu_button : Void*, menu_model : Void*)
-    fun gtk_menu_button_set_icon_name(menu_button : Void*, icon_name : UInt8*)
     fun gtk_actionable_set_action_name(actionable : Void*, action_name : UInt8*)
-    fun gtk_actionable_set_detailed_action_name(actionable : Void*, detailed_action_name : UInt8*)
     fun gtk_gl_area_new : Void*
     fun gtk_gl_area_make_current(area : Void*)
     fun gtk_gl_area_queue_render(area : Void*)
@@ -534,8 +524,6 @@ module DesktopKit
     fun gtk_accessible_get_accessible_role(self_ : Void*) : GtkAccessibleRole
     fun gtk_image_new_from_gicon(icon : Void*) : Void*
     fun gtk_image_set_from_gicon(image : Void*, icon : Void*)
-    fun gtk_button_new : Void*
-    fun gtk_button_set_child(button : Void*, child : Void*)
     fun gtk_string_list_new(strings : UInt8**) : Void*
     fun gtk_graphics_offload_new(child : Void*) : Void*
     fun gtk_graphics_offload_set_enabled(self_ : Void*, enabled : GtkGraphicsOffloadEnabled)

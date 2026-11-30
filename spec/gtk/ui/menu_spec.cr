@@ -2,8 +2,6 @@
 require "../harness"
 
 lib MenuSpecLib
-  fun gtk_menu_button_get_menu_model(button : Void*) : Void*
-  fun g_menu_model_get_n_items(model : Void*) : Int32
   fun gtk_widget_get_parent(widget : Void*) : Void*
   fun gtk_widget_get_first_child(widget : Void*) : Void*
   fun gtk_widget_get_next_sibling(widget : Void*) : Void*
@@ -30,10 +28,6 @@ private def menu_app : TestApp
   app
 end
 
-private def sections(window : DesktopKit::Window) : Int32
-  MenuSpecLib.g_menu_model_get_n_items(MenuSpecLib.gtk_menu_button_get_menu_model(window.@menu_button))
-end
-
 # Returns how many context menus the surface's overlay holds.
 private def popovers(surface : DesktopKit::Surface) : Int32
   # Counts children rather than comparing pointers: a freed popover's
@@ -49,21 +43,6 @@ end
 
 private def right_click(surface : DesktopKit::Surface, x : Float64, y : Float64) : Nil
   DesktopKit::C.g_signal_emit_by_name(surface.@context_click, "pressed", 1, x, y)
-end
-
-describe "App#window_menu=" do
-  before_all { GtkHarness.start }
-
-  it "shows the default menu and replaces it in open and new windows" do
-    run_steps(TestApp.new) do |app|
-      window = app.new_window
-      sections(window).should eq 5
-      app.window_menu = DesktopKit::Menu.build { |menu| menu.item "New Tab", DesktopKit::Action::NewTab.new }
-      settle
-      sections(window).should eq 1
-      sections(app.new_window).should eq 1
-    end
-  end
 end
 
 describe "Content#context_menu" do

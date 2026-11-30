@@ -67,7 +67,7 @@ describe DesktopKit::Window::Overlay do
       width.should be > 0
       height.should be > 0
       width.should be <= window.widget.width
-      height.should be < window.widget.height
+      height.should be <= window.widget.height
     end
   end
 

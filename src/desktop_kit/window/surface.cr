@@ -52,11 +52,12 @@ module DesktopKit
     @banner_action : Proc(Nil)? = nil
 
     # :nodoc:
-    # The style of the pane header, the drag handle, the drop indicator and
+    # The style of the badges, the drag handle, the drop indicator and
     # floating surfaces, which the app loads at application priority.
     STYLE = <<-CSS
-      .surface-header { padding: 2px 4px 2px 10px; }
-      .surface-read-only { margin: 8px; padding: 6px; border-radius: 6px; }
+      .surface-badges { margin: 8px; }
+      .surface-read-only { padding: 6px; border-radius: 6px; }
+      .surface-stack-badge { padding: 2px 8px; border-radius: 6px; font-size: 0.85em; }
       .surface-bell-border { border: 3px solid alpha(@accent_bg_color, 0.5); }
       .surface-progress.paused progress { background-color: @warning_bg_color; }
       .surface-progress.error progress { background-color: @error_bg_color; }
@@ -100,9 +101,7 @@ module DesktopKit
       @host.vexpand = true
       @handle = Widget.new(C.gtk_center_box_new)
       @drop_indicator = Widget.new(C.gtk_box_new(C::GtkOrientation::Horizontal, 0))
-      @header = Widget.new(C.gtk_box_new(C::GtkOrientation::Horizontal, 6))
-      @header_icon = Widget.new(C.gtk_image_new_from_icon_name(nil))
-      @header_title = Widget.new(C.gtk_label_new(Window.default_title))
+      @badges = Widget.new(C.gtk_box_new(C::GtkOrientation::Horizontal, 6))
       @stack_badge = Widget.new(C.gtk_label_new(nil))
       @read_only_badge = Widget.new(C.gtk_image_new_from_icon_name("changes-prevent-symbolic"))
       @progress_bar = Widget.new(C.gtk_progress_bar_new)
@@ -110,7 +109,6 @@ module DesktopKit
       @banner_bar = Widget.new(C.adw_banner_new(""))
       @overlay = C.gtk_overlay_new
       layout
-      apply_style(@app.window_style)
       install_drag_and_drop
       focus = C.gtk_event_controller_focus_new
       Signals.connect(focus, "enter", -> { focus_changed(true) })
@@ -126,16 +124,13 @@ module DesktopKit
       title
     end
 
-    # Returns the icon shown in the pane header and on the tab while the
-    # surface is active.
+    # Returns the icon shown on the tab while the surface is active.
     getter icon : Icon?
 
     # Sets the icon: a themed icon name such as `"utilities-terminal"` or
     # the `Path` of an image file; `nil` removes it.
     def icon=(icon : Icon?) : Icon?
       @icon = icon
-      GIcon.set(@header_icon, icon)
-      @header_icon.visible = !icon.nil?
       @tab.try(&.sync_title)
       icon
     end
@@ -396,20 +391,14 @@ module DesktopKit
       @tab = tab
     end
 
-    # Shows the place of a stacked surface in its stack, counted from 1, in
-    # the pane header; `nil` hides it.
+    # Shows the place of a stacked surface in its stack, counted from 1, on
+    # the surface; `nil` hides it.
     protected def stack_position=(position : {Int32, Int32}?) : {Int32, Int32}?
       if position
         C.gtk_label_set_label(@stack_badge, "#{position[0]}/#{position[1]}")
       end
       @stack_badge.visible = !position.nil?
       position
-    end
-
-    # Shows or hides the pane header; a floating surface keeps it, to be
-    # dragged by.
-    protected def apply_style(style : WindowStyle) : Nil
-      @header.visible = style.pane_headers? || @floating
     end
 
     # Marks the surface as its tab's active one, for styling.
@@ -424,7 +413,8 @@ module DesktopKit
       @content.widget.grab_focus if !@closed && @host.mapped?
     end
 
-    # Stacks the content under the drag handle and the drop indicator.
+    # Stacks the content under the drag handle, the badges and the drop
+    # indicator.
     private def layout : Nil
       overlay = @overlay
       C.gtk_overlay_set_child(overlay, @content.widget)
@@ -445,13 +435,20 @@ module DesktopKit
       C.gtk_widget_set_valign(@progress_bar, C::GtkAlign::Start)
       C.gtk_progress_bar_set_pulse_step(@progress_bar, 0.1)
       C.gtk_overlay_add_overlay(overlay, @progress_bar)
+      @stack_badge.add_css_class("osd")
+      @stack_badge.add_css_class("surface-stack-badge")
+      @stack_badge.visible = false
+      C.gtk_widget_set_can_target(@stack_badge, 0)
+      C.gtk_box_append(@badges, @stack_badge)
       @read_only_badge.add_css_class("osd")
       @read_only_badge.add_css_class("surface-read-only")
       @read_only_badge.tooltip = DesktopKit.tr("Read-only")
       @read_only_badge.visible = false
-      C.gtk_widget_set_halign(@read_only_badge, C::GtkAlign::End)
-      C.gtk_widget_set_valign(@read_only_badge, C::GtkAlign::Start)
-      C.gtk_overlay_add_overlay(overlay, @read_only_badge)
+      C.gtk_box_append(@badges, @read_only_badge)
+      @badges.add_css_class("surface-badges")
+      C.gtk_widget_set_halign(@badges, C::GtkAlign::End)
+      C.gtk_widget_set_valign(@badges, C::GtkAlign::Start)
+      C.gtk_overlay_add_overlay(overlay, @badges)
       bell_border = Widget.new(C.gtk_box_new(C::GtkOrientation::Horizontal, 0))
       bell_border.add_css_class("surface-bell-border")
       C.gtk_revealer_set_child(@bell_border, bell_border)
@@ -465,52 +462,11 @@ module DesktopKit
       C.gtk_overlay_add_overlay(overlay, @banner_bar)
       layout_overlays(overlay)
       Widget.new(overlay).vexpand = true
-      build_header
-      box = C.gtk_box_new(C::GtkOrientation::Vertical, 0)
-      C.gtk_box_append(box, @header)
-      C.gtk_box_append(box, overlay)
-      C.adw_bin_set_child(@host, box)
+      C.adw_bin_set_child(@host, overlay)
       C.gtk_widget_set_overflow(@host, C::GtkOverflow::Hidden)
     end
 
-    private def build_header : Nil
-      @header.add_css_class("surface-header")
-      @header_icon.visible = false
-      C.gtk_box_append(@header, @header_icon)
-      C.gtk_label_set_xalign(@header_title, 0)
-      C.gtk_label_set_ellipsize(@header_title, C::PANGO_ELLIPSIZE_END)
-      @header_title.hexpand = true
-      C.gtk_box_append(@header, @header_title)
-      @stack_badge.add_css_class("surface-stack-badge")
-      @stack_badge.add_css_class("dim-label")
-      @stack_badge.visible = false
-      C.gtk_box_append(@header, @stack_badge)
-      {
-        # Each icon by the names themes give it, Adwaita's first.
-        { {"view-dual-symbolic", "view-split-left-right-symbolic"}, DesktopKit.tr("Split Right"), Action::NewSplit.new(:right) },
-        { {"view-paged-symbolic", "view-split-top-bottom-symbolic"}, DesktopKit.tr("Split Down"), Action::NewSplit.new(:down) },
-        { {"view-fullscreen-symbolic"}, DesktopKit.tr("Zoom Split"), Action::ToggleSplitZoom.new },
-        { {"window-close-symbolic"}, DesktopKit.tr("Close Split"), Action::CloseSurface.new },
-      }.each do |icons, tooltip, action|
-        button = Widget.new(C.gtk_button_new)
-        C.gtk_button_set_child(button, GIcon.image(icons))
-        C.gtk_button_set_has_frame(button, 0)
-        button.focusable = false
-        button.tooltip = tooltip
-        Signals.connect(button, "clicked", -> { header_action(action) })
-        C.gtk_box_append(@header, button)
-      end
-      click = C.gtk_gesture_click_new
-      Signals.connect(click, "pressed", ->(_count : Int32, _x : Float64, _y : Float64) { grab_focus })
-      @header.add_controller(click)
-    end
-
-    private def header_action(action : Action) : Nil
-      Log.warn { "pane header: action #{action.detailed_name} not handled" } unless @app.dispatch(self, action)
-    end
-
     private def sync_title : Nil
-      C.gtk_label_set_label(@header_title, shown_title || Window.default_title)
       @tab.try(&.sync_title)
     end
 

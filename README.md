@@ -20,9 +20,9 @@ the runtime builds on.
 | `hello.cr`     | windows, tabs and splits of text entries, bindings, a global binding, notifications, reload |
 | `canvas.cr`    | an OpenGL canvas following pointer, buttons, scrolling and typed text |
 | `ipc.cr`       | opens a window in a running `hello.cr`                                |
-| `workspace.cr` | the card window style, pane icons, header bar content, the command palette with custom commands, key sequences, a key table |
+| `workspace.cr` | the card window style, surface icons, the command palette with custom commands, key sequences, a key table |
 | `snake.cr`     | a game on OpenGL canvases in split cards, steered with physical keys |
-| `dialogs.cr`   | header bar buttons for confirm and prompt dialogs, toasts, notifications, opening a URL, drops |
+| `dialogs.cr`   | shortcuts for confirm and prompt dialogs, toasts, notifications, opening a URL, drops |
 | `panel.cr`     | a hidden drop-down panel toggled by a global binding, Escape or `panel toggle` over IPC |
 
 ## Requirements
@@ -210,7 +210,7 @@ elsewhere.
 | `App#active_surface`             | the focused surface of `#active_window`                           |
 | `App#surface(id)`                | the open surface with `Surface#id`                                |
 | `Window#new_tab`                 | opens a tab after the selected one and selects it                 |
-| `Window#tabs`, `#active_tab`     | the tabs in tab bar order, the selected tab                       |
+| `Window#tabs`, `#active_tab`     | the tabs in order, the selected tab                               |
 | `Window#active_surface`          | the focused surface of the selected tab                           |
 | `Window#present`, `#minimize`, `#close` | brings the window to the front, asks the desktop to minimize it, closes it |
 | `Tab#surfaces`                   | the splits from left or top to right or bottom, then the floats from the bottom one up |
@@ -230,7 +230,6 @@ elsewhere.
 | `Surface#confirm_clipboard(request, text) { \|allowed\| }` | asks the user to allow a clipboard `Paste`, `Read` or `Write` of *text* |
 | `Surface#show_on_screen_keyboard` | asks the input method to show the on-screen keyboard of a `Canvas` (`ShowOnScreenKeyboard`); returns whether it did |
 | `Window#toast(message, timeout)` | shows a message at the bottom of the window, 3 seconds by default |
-| `Window#decoration=`             | `DesktopKit::Decoration`: `Auto`, `Client`, `Server` or `None`         |
 | `Window#background_blur=`        | blurs what lies behind the window's transparent parts, where the compositor offers `ext_background_effect_v1` or KWin's blur protocol |
 | `Window#urgent=`, `#active?`     | asks for the user's attention while inactive, whether it is active |
 | `Window#confirm(heading, body)`  | asks a yes/no question in a dialog and yields the answer          |
@@ -238,7 +237,6 @@ elsewhere.
 | `Window#open_file`, `#open_files`, `#save_file`, `#choose_folder` | asks for files or a folder in a file dialog and yields the paths (see Dialogs) |
 | `Window#choose_color`, `#choose_font` | asks for a color or a font and yields it                     |
 | `Window#show_about(about)`       | shows the application's about dialog                              |
-| `Window#subtitle=`               | sets a second line under the window title; `nil` removes it       |
 | `Window#fullscreen=`, `#fullscreen?`, `#maximized=`, `#maximized?` | asks the desktop to (un)fullscreen or (un)maximize it, and its state |
 | `Window#resizable=`              | whether the user can resize it; a fixed window keeps its content's size |
 | `Window#app_id=`                 | the application id the desktop groups it under (icon, window rules); `nil` uses the application's |
@@ -250,13 +248,12 @@ elsewhere.
 | `Window#snapshot(path)`          | writes what it shows to a PNG at the output's scale; `false` while not shown or when the file cannot be written |
 | `Window#pick_surface(except:) { \|surface\| }` | labels the active tab's surfaces with a key each and yields the one whose key is typed next; other keys cancel. `#picking?`, `#cancel_pick` |
 | `Window#add_overlay(content, x, y, width, height, modal:)` | shows content over its tabs at a rectangle of the tab area, above earlier overlays, and returns a `Window::Overlay` (`#place`, `#modal=`, `#raise`, `#close`, `#on_outside_press`); input outside the rectangle reaches the splits unless modal, when `#on_outside_press { |button, x, y| }` gets each press there (logical pixels from the overlay's top left corner); the content's `on_close` runs once the overlay closed, by `#close` or with its window. `#overlays` lists them, `#overlay_area` gives the tab area's size in logical pixels |
-| `Window#pack_start`, `#pack_end` | adds a widget, or a button with an `DesktopKit::Icon` performing an action, to the header bar |
 | `Surface#swap_with(other)`       | trades places with another surface of its tab; the focus stays |
 | `Surface#float(bounds = nil)`, `#tile` | lifts it out of the splits to float over its tab (`ToggleFloat`), moves a float to *bounds*, splits a float back in |
 | `Surface#floating?`, `#float_bounds` | whether it floats, and where as a `DesktopKit::Bounds`; `nil` for a split |
 | `Surface#stack_into(direction)`, `#stack_with(other)`, `#unstack(layout = :auto)` | moves it into the stack of a neighbouring split (`StackInto`) or of *other*, or splits it out beside its stack (`Unstack`) |
 | `Surface#stacked?`, `#stack` | whether it shares its split with other surfaces, and the surfaces of its stack in order |
-| `Surface#icon=`                  | sets an `DesktopKit::Icon` for its pane header and, while active, its tab; `nil` removes it |
+| `Surface#icon=`                  | sets an `DesktopKit::Icon` for its tab while it is active; `nil` removes it |
 | `Surface#read_only=`             | marks it read-only with a lock badge (`ToggleReadOnly`); the content reads `#read_only?` and decides what to refuse |
 | `Window#key_tables`              | the names of its active key tables, innermost last                |
 | `Surface#progress=`              | shows an `DesktopKit::Progress` on its pane, tab and the taskbar; `nil` hides it |
@@ -265,9 +262,10 @@ elsewhere.
 | `Surface#start_search(needle)`, `#end_search`, `#search_active?` | opens and closes its search bar (`StartSearch`, `Search(needle)`, `EndSearch`) |
 | `Surface#search_total=`, `#search_selected=` | the match count and the current match (from 0) the search bar shows |
 
-A window has a header bar with a menu button at its start,
-`App#window_menu` (see Menus); the tab bar shows
-while there is more than one tab. Closing the last surface of a tab closes
+A window has no decorations: no title bar, no frame, no border and no
+tab bar; the desktop shows the window's title in its taskbar and
+window switcher, and `ToggleTabOverview` and `GotoTab` reach the tabs. libadwaita's tab keys
+(Ctrl+Tab, Ctrl+Page Up, Alt+1 …) pass to the content. Closing the last surface of a tab closes
 the tab, and closing the last tab closes the window. Once closed,
 `#closed?` is true, `Window#new_tab` and `Surface#split` raise
 `RuntimeError`, and the objects leave the registries.
@@ -276,7 +274,7 @@ A surface can float over its tab instead of taking a split: `Surface#float`
 places it at a `DesktopKit::Bounds`, its `x`, `y`, `width` and `height` in
 fractions of the tab area, or cascades it near the middle at 60% of the
 tab. A tab's only split does not float. The focused float rises above the
-others, and a float stays inside the tab: dragging its pane header moves
+others, and a float stays inside the tab: dragging its handle moves
 it, the grip at its bottom-right corner resizes it down to its content's
 minimum size, and `MoveFloat` and `ResizeSplit` do the same from the
 keyboard. `Surface#tile` splits a float back in beside the split under its
@@ -288,8 +286,8 @@ Closing the last split of a tab that has floats turns the top float into
 the split; moving a float to another tab or window makes it a split there.
 Saved sessions and `Undo` keep floats where they were.
 
-A stack is several surfaces in one split, one shown at a time; the pane
-header of each shows its place, such as `2/3`. `Surface#stack_into` and
+A stack is several surfaces in one split, one shown at a time; a badge
+at the top right of each shows its place, such as `2/3`. `Surface#stack_into` and
 `StackInto` move a surface into the stack of the split next to it, the
 split becoming a stack if it is none; `Surface#stack_with` moves a split or
 a float into the stack of another split. The surface moved in shows after
@@ -365,7 +363,7 @@ either an action to perform or a submenu. `Menu.build` fills one;
 `#section` starts a new section below a separator:
 
 ```crystal
-app.window_menu = DesktopKit::Menu.build do |menu|
+menu = DesktopKit::Menu.build do |menu|
   menu.item "New Window", DesktopKit::Action::NewWindow.new
   menu.section
   menu.submenu "Split" do |split|
@@ -376,9 +374,8 @@ app.window_menu = DesktopKit::Menu.build do |menu|
 end
 ```
 
-`App#window_menu=` replaces the header menu of every window, open ones
-too; `Menu.window`, the default, holds the window, tab, split, title and
-close actions, the tab overview and the command palette. A content's context menu comes from its
+`Menu.window` holds the window, tab, split, title and close actions, the
+tab overview and the command palette. A content's context menu comes from its
 `Content#context_menu(x, y)` hook, called on a right click at *x*, *y*
 (logical pixels from its top left): return a menu to show it there, or
 `nil`, the default, to pass the click on. The surface is focused first,
@@ -387,51 +384,44 @@ so tab and split actions act on it.
 #### Window style
 
 `App#window_style=` takes an `DesktopKit::WindowStyle`; the defaults give GTK's
-plain look, with the header bar on and the other options off:
+plain look, with every option off:
 
 | Option              | Effect                                                         |
 |---------------------|----------------------------------------------------------------|
-| `pane_headers`      | a header over each surface: its icon, its title and buttons to split right, split down, zoom and close it |
 | `cards`             | surfaces as rounded cards with gaps between them               |
 | `gap`               | space around each card, in pixels (4)                          |
 | `radius`            | corner radius of the cards, in pixels (12)                     |
-| `tabs_in_header`    | the tab bar in the header bar, in place of the window title, always shown and as wide as the header bar leaves room for |
-| `header_bar`        | the header bar with the title, the tabs and their buttons; `false` leaves windows without a title bar of their own and passes libadwaita's tab keys (Ctrl+Tab, Ctrl+Page Up, Alt+1 …) to the content |
 | `opacity`           | opacity of the window background, 0 to 1, also over a system theme that paints it; pair it with `Window#background_blur=` |
 | `unfocused_opacity` | opacity of the surfaces of a split other than the tab's active one, 0 to 1 |
 
 The style applies to open windows at once.
 
-Shapes and colors are the system theme's: the tabs, the header bar and
-its buttons, the window's corners and every color come from the GTK theme
+Shapes and colors are the system theme's: every color comes from the GTK theme
 and the user's `~/.config/gtk-4.0/gtk.css`, which also restyle what the
 options lay out (a card's corners and border). Two options hold over
 them, since a theme would otherwise undo what the application asked for:
-an `opacity` below 1 makes the window, its header bar and its tab bar
-translucent even when the theme paints them, and `cards` hides the line
+an `opacity` below 1 makes the window translucent even when the theme
+paints it, and `cards` hides the line
 a theme draws between the surfaces of a split, whose gap divides them.
 
-`on_window` adds header bar content to each new window:
+`on_window` sets up each new window:
 
 ```crystal
 class Hello < DesktopKit::App
   protected def on_startup : Nil
     self.window_style = DesktopKit::WindowStyle.new(
-      pane_headers: true, cards: true, tabs_in_header: true,
-      opacity: 0.85, unfocused_opacity: 0.7)
+      cards: true, opacity: 0.85, unfocused_opacity: 0.7)
   end
 
   protected def on_window(window : DesktopKit::Window) : Nil
-    window.subtitle = System.hostname
-    window.pack_end(DesktopKit::Action::ToggleCommandPalette.new, "system-search-symbolic", "Commands")
     window.background_blur = true
   end
 end
 ```
 
 The surface widget carries the CSS class `surface`, plus `active` on each
-tab's active surface; the pane header is `.surface-header`. A float carries
-`floating` too and, whatever the style, shows its pane header and a framed
+tab's active surface; its badges are `.surface-badges`. A float carries
+`floating` too and, whatever the style, shows its drag handle and a framed
 card with a shadow. Windows carry `desktop-kit-window`. `App#css=` can restyle them.
 
 Closing asks the user first when a surface it closes has
@@ -459,7 +449,6 @@ An `DesktopKit::Icon` is a themed icon name (`String`, such as
 
 ```crystal
 surface.icon = Path["/usr/share/pixmaps/editor.png"]
-window.pack_start(OpenSettings.new, "emblem-system-symbolic", "Settings")
 ```
 
 #### Panels
@@ -467,7 +456,7 @@ window.pack_start(OpenSettings.new, "emblem-system-symbolic", "Settings")
 `App#new_panel` opens a window that the desktop docks to a screen edge,
 shows as the wallpaper or floats above other windows, like kitty's panel
 kitten: a quick terminal, a status bar, a desktop widget. Panels have tabs
-and splits like other windows, but no header bar or decorations. They need
+and splits like other windows. They need
 a Wayland compositor with the wlr layer shell protocol, such as sway, KDE
 Plasma, Hyprland or niri; GNOME has none, and `App#panels?` is then false.
 
@@ -535,7 +524,7 @@ outside them.
 prefs = DesktopKit::Preferences.new("Preferences")
 prefs.page("General", icon: "preferences-system-symbolic") do |page|
   page.group("Appearance", description: "How windows look") do |group|
-    group.switch("Pane headers", value: true) { |on| app.window_style = DesktopKit::WindowStyle.new(pane_headers: on) }
+    group.switch("Cards", value: true) { |on| app.window_style = DesktopKit::WindowStyle.new(cards: on) }
     group.spin("Opacity", value: 1.0, range: 0.2..1.0, step: 0.05, digits: 2) { |value| settings.opacity = value }
     group.choice("Colours", ["System", "Light", "Dark"]) { |index| settings.scheme = index }
   end
@@ -568,19 +557,16 @@ surfaces rings. A window shows its
 `#title_override`, else the title of its selected tab. Assigning `nil` to
 an override restores the default.
 
-Window extras work on Wayland and do nothing elsewhere. `Decoration::Auto`
-uses the compositor's preference where it tells one (KDE's server
-decoration protocol), else client-side decorations; `Server` falls back to
-`Client` without that protocol, and `None` hides them: the window then
-has square corners, no outline and no shadow.
-`ToggleWindowDecorations` switches between `None` and the previous choice.
-Blur needs a compositor with `ext-background-effect-v1`; the region follows
-the window's rounded corners. Urgency uses `xdg-activation-v1`: a ringing
+Window extras work on Wayland and do nothing elsewhere. Windows have square
+corners, no outline and no shadow; KDE's server decoration protocol tells
+KWin to draw no frame either. Blur needs a compositor with
+`ext-background-effect-v1` or KWin's blur protocol and covers the whole
+window. Urgency uses `xdg-activation-v1`: a ringing
 bell in an inactive window makes it urgent, and activating the window
 clears it.
 
-Drag and drop: hovering a split shows a handle at its top; dragging it, or
-the pane header, onto another surface, in any tab or window, moves it there, beside the edge
+Drag and drop: hovering a split shows a handle at its top; dragging it
+onto another surface, in any tab or window, moves it there, beside the edge
 nearest to the pointer. Files and text dropped on a surface go to
 `Content#on_drop`:
 
@@ -972,7 +958,7 @@ Built-in actions, all nested in `DesktopKit::Action`:
 | Scope    | Actions (payload)                                                                                                                                                                                                                                                                            |
 |----------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `app`    | `Quit`, `NewWindow` (ipc), `CloseAllWindows`, `ReloadConfig`, `PresentSurface(surface_id : UInt64)` (ipc), `DesktopNotification(title, body : String)`, `OpenUrl(url : String)`, `ToggleVisibility`, `TogglePanel(panel : String)` (ipc), `ShowGtkInspector`, `Undo`, `Redo`                                                                            |
-| `window` | `CloseWindow`, `ToggleMaximize`, `ToggleFullscreen`, `ToggleWindowDecorations`, `ToggleTabOverview`, `ToggleCommandPalette`, `ShowShortcuts`, `GotoWindow(direction : Previous/Next)`, `SetWindowTitle(title)`, `InitialSize(width, height)`, `SizeLimit(min_width, min_height, max_width, max_height)`, `ResizeWindow(width, height)`, `SetWindowTheme(appearance)`, `NewTab`, `GotoTab(index)`, `ResetWindowSize`, `ToggleBackgroundOpacity`, `ActivateKeyTable(table : String)`, `ActivateKeyTableOnce(table : String)`, `DeactivateKeyTable`, `DeactivateAllKeyTables` |
+| `window` | `CloseWindow`, `ToggleMaximize`, `ToggleFullscreen`, `ToggleTabOverview`, `ToggleCommandPalette`, `ShowShortcuts`, `GotoWindow(direction : Previous/Next)`, `SetWindowTitle(title)`, `InitialSize(width, height)`, `SizeLimit(min_width, min_height, max_width, max_height)`, `ResizeWindow(width, height)`, `SetWindowTheme(appearance)`, `NewTab`, `GotoTab(index)`, `ResetWindowSize`, `ToggleBackgroundOpacity`, `ActivateKeyTable(table : String)`, `ActivateKeyTableOnce(table : String)`, `DeactivateKeyTable`, `DeactivateAllKeyTables` |
 | `tab`    | `CloseTab(mode : This/Other/Right)`, `MoveTab(amount : Int32)`, `MoveTabToNewWindow`, `SetTabTitle(title)`                                                                                                                                                                                    |
 | `split`  | `NewSplit(direction)`, `GotoSplit(direction : Previous/Next/Left/Right/Up/Down)`, `SwapSplit(direction : Previous/Next/Left/Right/Up/Down/First)`, `MoveSurfaceToNewWindow`, `MoveSurfaceToPreviousWindow`, `ResizeSplit(direction, amount : UInt32)`, `EqualizeSplits`, `ToggleSplitZoom`, `ToggleFloat`, `MoveFloat(direction, amount : UInt32)`, `StackInto(direction)`, `Unstack(layout : Auto/Horizontal/Vertical)`, `GotoStacked(index)`, `CloseSurface`, `SetTitle(title)`, `PromptTitle(kind : Surface/Tab/Window)`, `RingBell`, `MouseVisibility(visible : Bool)`, `CopyTitleToClipboard`, `ToggleReadOnly`, `ShowOnScreenKeyboard`, `StartSearch`, `EndSearch`, `Search(needle)`, `NavigateSearch(direction : Previous/Next)` |
 
@@ -1098,7 +1084,7 @@ texts: labels, tooltips, dialog texts and the titles of `Command.defaults` and
 `Menu.window`. It receives the English text and returns the one to show;
 the default returns it unchanged, and a translator that raises keeps the
 English text. Set it before creating the application, as the default
-commands and window menu are built then:
+commands are built then:
 
 ```crystal
 GERMAN = {"Quit" => "Beenden", "New Tab" => "Neuer Tab"}
@@ -1151,7 +1137,6 @@ translates:
 | Key table |
 | Keyboard Shortcuts |
 | Leave blank to restore the default title. |
-| Main Menu |
 | Move Split to New Window |
 | Move Split to Previous Window |
 | Move Tab to New Window |
@@ -1200,7 +1185,6 @@ translates:
 | Toggle Maximize |
 | Toggle Read-Only |
 | Toggle Split Zoom |
-| Toggle Window Decorations |
 | Undo Close |
 | Unsaved work in this split will be lost. |
 | Unsaved work in this tab will be lost. |
@@ -1210,7 +1194,6 @@ translates:
 | View Open Tabs |
 | Warning: Potentially Unsafe Paste |
 | Window |
-| Zoom Split |
 
 ### IPC
 
@@ -1240,7 +1223,7 @@ icon, title, tooltip and menu. Callable from any thread.
 | `icon` | `String` | icon name from the icon theme |
 | `title` | `String` | name of the item, shown in its tooltip |
 | `tooltip` | `String?` | tooltip text below the title |
-| `menu` | `Menu?` | menu shown on click; a `Menu` like the header menu's |
+| `menu` | `Menu?` | menu shown on click |
 | `activate` | `Action?` | performed on a primary click; without it a primary click shows the menu |
 
 Actions run as if performed in the active window. The tray shows through a

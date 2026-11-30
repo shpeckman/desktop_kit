@@ -294,8 +294,7 @@ module DesktopKit
 
     # :showdoc:
     #
-    # Called with each new window before it is shown, to add widgets or
-    # buttons to its header bar.
+    # Called with each new window before it is shown.
     protected def on_window(window : Window) : Nil
     end
 

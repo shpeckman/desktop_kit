@@ -2,6 +2,7 @@
 require "../harness"
 
 lib DropSpecLib
+  fun gtk_event_controller_get_propagation_phase(controller : Void*) : Int32
   fun gtk_widget_observe_controllers(widget : Void*) : Void*
   fun g_list_model_get_n_items(list : Void*) : UInt32
   fun g_list_model_get_item(list : Void*, position : UInt32) : Void*
@@ -150,13 +151,12 @@ describe "drag and drop" do
     end
   end
 
-  it "drags the surface from its pane header as from its handle" do
+  it "drags the surface from its handle" do
     app = TestApp.new
     run_steps(app) do
       surface = app.new_window.tabs.first.surfaces.first
       settle
       controllers(surface.@handle).count("GtkDragSource").should eq 1
-      controllers(surface.@header).count("GtkDragSource").should eq 1
     end
   end
 
@@ -295,6 +295,22 @@ describe "drag and drop" do
       settle
       tab.surfaces.should eq [second]
       handle_visible?(second).should be_false
+    end
+  end
+
+  it "moves a float by its drag handle instead of carrying it onto others" do
+    app = TestApp.new
+    run_steps(app) do
+      first = app.new_window.tabs.first.surfaces.first
+      second = first.split(:right)
+      settle
+      phase = ->(controller : Void*) { DropSpecLib.gtk_event_controller_get_propagation_phase(controller) }
+      phase.call(second.@float_move).should eq DesktopKit::C::GtkPropagationPhase::None.value
+      second.float.should be_true
+      settle
+      handle_visible?(second).should be_true
+      phase.call(second.@handle_source).should eq DesktopKit::C::GtkPropagationPhase::None.value
+      phase.call(second.@float_move).should eq DesktopKit::C::GtkPropagationPhase::Bubble.value
     end
   end
 

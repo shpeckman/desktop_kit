@@ -29,7 +29,6 @@ module DesktopKit
         new(DesktopKit.tr("Close Window"), Action::CloseWindow.new),
         new(DesktopKit.tr("Toggle Maximize"), Action::ToggleMaximize.new),
         new(DesktopKit.tr("Toggle Fullscreen"), Action::ToggleFullscreen.new),
-        new(DesktopKit.tr("Toggle Window Decorations"), Action::ToggleWindowDecorations.new),
         new(DesktopKit.tr("Toggle Background Opacity"), Action::ToggleBackgroundOpacity.new),
         new(DesktopKit.tr("Reset Window Size"), Action::ResetWindowSize.new),
         new(DesktopKit.tr("Hide All Windows"), Action::ToggleVisibility.new),

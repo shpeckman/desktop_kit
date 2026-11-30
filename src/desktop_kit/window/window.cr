@@ -1,23 +1,23 @@
 # src/desktop_kit/window/window.cr
 module DesktopKit
-  # An application window: tabs of surfaces under a header bar.
+  # An application window: tabs of surfaces, without a frame, a title bar
+  # or a tab bar.
   #
-  # The header bar has a new-tab button, a tab overview button and the
-  # window menu; the tab bar shows while the window has more than one tab.
-  # A window closes with its last tab. Window actions act on the window, tab
-  # actions on its selected tab and split actions on that tab's active
-  # surface. Use it on the GTK thread only.
+  # Tabs change through actions and the tab overview. A window closes with
+  # its last tab. Window actions act on the window, tab actions on its
+  # selected tab and split actions on that tab's active surface. Use it on
+  # the GTK thread only.
   class Window
     # :nodoc:
     # `.opaque` rules carry one class more than `WindowStyle#to_css` so they
-    # win and restore opaque backgrounds. `.undecorated` squares the frame
+    # win and restore opaque backgrounds. The `.csd` rule squares the frame
     # libadwaita keeps on a window GTK does not decorate (its hidden title
-    # bar leaves the `csd` class on).
+    # bar leaves the class on).
     STYLE = <<-CSS
       .key-state { margin: 12px; padding: 6px 12px; border-radius: 8px; font-feature-settings: "tnum"; }
       window.desktop-kit-window.opaque { background-color: @window_bg_color; }
       window.desktop-kit-window.opaque .surface { background-color: @view_bg_color; }
-      window.desktop-kit-window.undecorated { border-radius: 0; outline: none; box-shadow: none; }
+      window.desktop-kit-window.csd { border-radius: 0; outline: none; box-shadow: none; }
       CSS
 
     # The title the user chose; shown instead of the tab titles while set.
@@ -29,9 +29,6 @@ module DesktopKit
 
     protected getter tab_view : Widget
 
-    # Returns how the window is decorated.
-    getter decoration = Decoration::Auto
-
     getter? background_blur = false
 
     # Returns whether the window asks for the user's attention.
@@ -39,7 +36,6 @@ module DesktopKit
 
     @closed = false
     @destroy_pending = false
-    @restored_decoration = Decoration::Auto
     @winproto : Winproto?
     @palette : CommandPalette?
     @initial_size = {800, 600}
@@ -47,10 +43,6 @@ module DesktopKit
     # out.
     @pending_fit : {Widget, Int32, Int32}? = nil
     @opaque = false
-    @tabs_in_header = false
-    # The window buttons of the title box, there while the tabs are.
-    @title_controls : {Widget, Widget}? = nil
-    @subtitle : String?
     @app_id : String?
     @idle_cookie = 0_u32
     @shortcuts_inhibited = false
@@ -59,110 +51,20 @@ module DesktopKit
     protected def initialize(@app : App, @panel : Panel? = nil)
       @widget = Widget.new(C.adw_application_window_new(@app))
       C.gtk_window_set_default_size(@widget, *@initial_size)
+      C.gtk_window_set_decorated(@widget, 0)
       if panel = @panel
         Panel.init(@widget)
         panel.apply(@widget)
-        @decoration = Decoration::None
       end
       @tab_view = Widget.new(C.adw_tab_view_new)
-      @title_widget = Widget.new(C.adw_window_title_new(Window.default_title, ""))
       @overview = Widget.new(C.adw_tab_overview_new)
       @toasts = Widget.new(C.adw_toast_overlay_new)
-      @header = Widget.new(C.adw_header_bar_new)
-      @title_box = Widget.new(C.gtk_box_new(C::GtkOrientation::Horizontal, 12))
-      @tab_bar = Widget.new(C.adw_tab_bar_new)
-      @toolbar = Widget.new(C.adw_toolbar_view_new)
       @key_state = Widget.new(C.gtk_label_new(nil))
       @overlay_parent = Widget.new(C.gtk_overlay_new)
       @widget.add_css_class("desktop-kit-window")
       layout
-      apply_style(@app.window_style)
       install_actions
       connect_signals
-    end
-
-    # Returns the second line of the window title.
-    getter subtitle : String?
-
-    # Sets the second line of the window title in the header bar; `nil`
-    # removes it.
-    def subtitle=(subtitle : String?) : String?
-      @subtitle = subtitle
-      C.adw_window_title_set_subtitle(@title_widget, subtitle || "")
-      subtitle
-    end
-
-    # Adds *widget* to the start of the header bar, after the earlier ones.
-    def pack_start(widget : Widget) : Nil
-      C.adw_header_bar_pack_start(@header, widget)
-    end
-
-    # Adds a button showing *icon* that performs *action* to the start of the
-    # header bar.
-    def pack_start(action : Action, icon : Icon, tooltip : String) : Nil
-      C.adw_header_bar_pack_start(@header, button(icon, tooltip, action))
-    end
-
-    # Adds *widget* to the end of the header bar, before the earlier ones.
-    def pack_end(widget : Widget) : Nil
-      C.adw_header_bar_pack_end(@header, widget)
-    end
-
-    # Adds a button showing *icon* that performs *action* to the end of the
-    # header bar.
-    def pack_end(action : Action, icon : Icon, tooltip : String) : Nil
-      C.adw_header_bar_pack_end(@header, button(icon, tooltip, action))
-    end
-
-    # Shows or hides the top bars and moves the tab bar between the header
-    # bar and the row below it.
-    protected def apply_style(style : WindowStyle) : Nil
-      header = style.header_bar?
-      # Hidden, not only unrevealed: an unrevealed bar still counts in the
-      # window's smallest width.
-      @header.visible = header && !@panel
-      @tab_bar.visible = header
-      C.adw_toolbar_view_set_reveal_top_bars(@toolbar, header ? 1 : 0)
-      # No header bar: clear the tab view shortcuts too, else libadwaita's
-      # capture-phase keys eat Ctrl+Tab/Alt+digits.
-      shortcuts = header ? C::AdwTabViewShortcuts::AllShortcuts : C::AdwTabViewShortcuts.new(0)
-      C.adw_tab_view_set_shortcuts(@tab_view, shortcuts)
-      inside = style.tabs_in_header?
-      return if inside == @tabs_in_header
-      @tabs_in_header = inside
-      # The header bar centers its title widget: an expanding one gets the
-      # width less twice the wider side, so the tabs would leave a gap on
-      # the narrower one. With the tabs inside, the title box takes the
-      # menu button and the window buttons, leaving both sides empty.
-      C.g_object_ref(@tab_bar)
-      C.g_object_ref(@menu_button)
-      if inside
-        C.adw_toolbar_view_remove(@toolbar, @tab_bar)
-        C.adw_header_bar_remove(@header, @menu_button)
-        controls = {window_controls(:start), window_controls(:end)}
-        @title_controls = controls
-        C.gtk_box_append(@title_box, controls[0])
-        C.gtk_box_append(@title_box, @menu_button)
-        C.gtk_box_append(@title_box, @tab_bar)
-        C.gtk_box_append(@title_box, controls[1])
-      else
-        C.gtk_box_remove(@title_box, @tab_bar)
-        C.gtk_box_remove(@title_box, @menu_button)
-        @title_controls.try &.each { |controls| C.gtk_box_remove(@title_box, controls) }
-        @title_controls = nil
-        C.adw_toolbar_view_add_top_bar(@toolbar, @tab_bar)
-        # After what the application packed at the start meanwhile.
-        C.adw_header_bar_pack_start(@header, @menu_button)
-      end
-      C.g_object_unref(@menu_button)
-      C.g_object_unref(@tab_bar)
-      C.adw_header_bar_set_show_start_title_buttons(@header, inside ? 0 : 1)
-      C.adw_header_bar_set_show_end_title_buttons(@header, inside ? 0 : 1)
-      @tab_bar.hexpand = inside
-      @title_box.hexpand = inside
-      # The tabs name the window there: its title would say it twice.
-      @title_widget.visible = !inside
-      C.adw_tab_bar_set_autohide(@tab_bar, inside ? 0 : 1)
     end
 
     # Returns the title the application name falls back to.
@@ -181,13 +83,6 @@ module DesktopKit
       @title_override = title
       sync_title
       title
-    end
-
-    # Sets how the window is decorated.
-    def decoration=(decoration : Decoration) : Decoration
-      @decoration = decoration
-      sync_decoration
-      decoration
     end
 
     # Sets whether the compositor blurs what shows through the translucent
@@ -215,7 +110,7 @@ module DesktopKit
       C.gtk_window_is_active(@widget) != 0
     end
 
-    # Returns whether the window fills its monitor without decorations.
+    # Returns whether the window fills its monitor.
     def fullscreen? : Bool
       C.gtk_window_is_fullscreen(@widget) != 0
     end
@@ -559,14 +454,21 @@ module DesktopKit
     private def selected_changed : Nil
       page = C.adw_tab_view_get_selected_page(@tab_view)
       C.adw_tab_page_set_needs_attention(page, 0) unless page.null?
+      focus_active_surface
       sync_title
+    end
+
+    # Focuses the selected tab's active surface where GTK would focus the
+    # first surface: a selected page without a remembered focus, a window
+    # mapped without one.
+    private def focus_active_surface : Nil
+      active_surface.try(&.grab_focus)
     end
 
     protected def sync_title : Nil
       return if @closed
       title = self.title
       C.gtk_window_set_title(@widget, title)
-      C.adw_window_title_set_title(@title_widget, title)
     end
 
     # Closes the window without asking.
@@ -596,21 +498,9 @@ module DesktopKit
     end
 
     private def layout : Nil
-      header = @header
-      C.gtk_box_append(@title_box, @title_widget)
-      C.adw_header_bar_set_title_widget(header, @title_box)
-      C.gtk_menu_button_set_icon_name(@menu_button, "open-menu-symbolic")
-      self.menu = @app.window_menu
-      @menu_button.tooltip = DesktopKit.tr("Main Menu")
-      C.adw_header_bar_pack_start(header, @menu_button)
-
-      tab_bar = @tab_bar
-      C.adw_tab_bar_set_view(tab_bar, @tab_view)
-      C.adw_tab_bar_set_autohide(tab_bar, 1)
-
-      toolbar = @toolbar
-      C.adw_toolbar_view_add_top_bar(toolbar, header)
-      C.adw_toolbar_view_add_top_bar(toolbar, tab_bar)
+      # Off: libadwaita's capture-phase tab keys would eat Ctrl+Tab and
+      # Alt+digits before the content sees them.
+      C.adw_tab_view_set_shortcuts(@tab_view, C::AdwTabViewShortcuts.new(0))
       overlay = @overlay_parent.to_unsafe
       C.gtk_overlay_set_child(overlay, @tab_view)
       @key_state.add_css_class("osd")
@@ -621,10 +511,9 @@ module DesktopKit
       C.gtk_widget_set_valign(@key_state, C::GtkAlign::End)
       C.gtk_overlay_add_overlay(overlay, @key_state)
       C.adw_toast_overlay_set_child(@toasts, overlay)
-      C.adw_toolbar_view_set_content(toolbar, @toasts)
 
       C.adw_tab_overview_set_view(@overview, @tab_view)
-      C.adw_tab_overview_set_child(@overview, toolbar)
+      C.adw_tab_overview_set_child(@overview, @toasts)
       C.adw_tab_overview_set_enable_new_tab(@overview, 1)
       C.adw_application_window_set_content(@widget, @overview)
       # The overview's own page (its last child) counts in the window's
@@ -640,24 +529,6 @@ module DesktopKit
 
     private def overview_page : Widget
       Widget.new(C.gtk_widget_get_last_child(@overview))
-    end
-
-    # Returns the window buttons of *side*, hidden while the desktop's
-    # button layout leaves that side empty.
-    private def window_controls(side : C::GtkPackType) : Widget
-      controls = C.gtk_window_controls_new(side)
-      flags = C::GBindingFlags::SyncCreate | C::GBindingFlags::InvertBoolean
-      C.g_object_bind_property(controls, "empty", controls, "visible", flags)
-      Widget.new(controls)
-    end
-
-    private def button(icon : Icon, tooltip : String, action : Action) : Void*
-      button = C.gtk_button_new
-      C.gtk_button_set_child(button, GIcon.image(icon))
-      Widget.new(button).add_css_class("image-button")
-      C.gtk_actionable_set_detailed_action_name(button, action.detailed_name)
-      Widget.new(button).tooltip = tooltip
-      button
     end
 
     # Window actions act on the window; the tab and split groups act on the
@@ -697,6 +568,9 @@ module DesktopKit
       Signals.connect(@widget, "close-request", -> : Bool { close; true })
       Signals.connect(@widget, "destroy", -> { destroyed })
       Signals.connect(@widget, "realize", -> { realized })
+      # Without a header bar the first surface is GTK's first focusable
+      # widget: focused on map, it would take over from the active surface.
+      Signals.connect(@widget, "map", -> { focus_active_surface })
       Signals.connect(@widget, "unrealize", -> { unrealized })
       Signals.notify(@widget, "is-active", -> do
         self.urgent = false if active?
@@ -705,7 +579,7 @@ module DesktopKit
     end
 
     # Attaches the Wayland extras to the new surface and applies the
-    # decoration, blur and urgency to it.
+    # blur and urgency to it.
     private def realized : Nil
       if winproto = Winproto.attach(@widget)
         @winproto = winproto
@@ -719,7 +593,7 @@ module DesktopKit
       Signals.notify(surface, "state", -> { sync_suspended })
       sync_app_id
       sync_shortcuts
-      sync_decoration
+      sync_blur
     end
 
     private def toplevel_state : C::GdkToplevelState
@@ -764,17 +638,8 @@ module DesktopKit
       @winproto = nil
     end
 
-    private def sync_decoration : Nil
-      winproto = @winproto
-      csd = winproto ? winproto.client_side?(@decoration) : !@decoration.none?
-      C.gtk_window_set_decorated(@widget, csd ? 1 : 0)
-      csd ? @widget.remove_css_class("undecorated") : @widget.add_css_class("undecorated")
-      winproto.try(&.sync_decoration(@decoration))
-      sync_blur
-    end
-
     private def sync_blur : Nil
-      @winproto.try(&.sync_blur(@background_blur, C.gtk_window_get_decorated(@widget) != 0))
+      @winproto.try(&.sync_blur(@background_blur))
     end
 
     private def attached(page : Void*) : Nil

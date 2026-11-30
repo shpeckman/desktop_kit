@@ -5,15 +5,10 @@ lib DecorationSpecLib
   fun gtk_widget_get_css_name(widget : Void*) : UInt8*
   fun gtk_widget_get_first_child(widget : Void*) : Void*
   fun gtk_widget_get_next_sibling(widget : Void*) : Void*
-  fun gtk_widget_has_css_class(widget : Void*, name : UInt8*) : Int32
 end
 
 private def decorated?(window : DesktopKit::Window) : Bool
   DesktopKit::C.gtk_window_get_decorated(window.widget) != 0
-end
-
-private def undecorated_class?(window : DesktopKit::Window) : Bool
-  DecorationSpecLib.gtk_widget_has_css_class(window.widget, "undecorated") != 0
 end
 
 # Returns the number of toasts the window shows.
@@ -30,52 +25,13 @@ end
 describe "window extras" do
   before_all { GtkHarness.start }
 
-  it "decorates on the client by default and hides decorations" do
+  it "leaves the window undecorated" do
     app = TestApp.new
     run_steps(app) do
       window = app.new_window
-      eventually { window.widget.realized? }.should be_true
-      window.decoration.should eq DesktopKit::Decoration::Auto
-      window.decoration = :client
-      decorated?(window).should be_true
-      window.decoration = :none
       decorated?(window).should be_false
-      undecorated_class?(window).should be_true
-      window.decoration = :client
-      decorated?(window).should be_true
-      undecorated_class?(window).should be_false
-    end
-  end
-
-  it "leaves server decorations to sway" do
-    app = TestApp.new
-    run_steps(app) do
-      window = app.new_window
-      eventually { window.widget.realized? }.should be_true
-      window.decoration = :server
-      decorated?(window).should be_false
-    end
-  end
-
-  it "applies the decoration chosen before the window is realized" do
-    app = TestApp.new
-    run_steps(app) do
-      window = app.new_window
-      window.decoration = :none
       eventually { window.widget.realized? }.should be_true
       decorated?(window).should be_false
-    end
-  end
-
-  it "toggles the decorations back to the ones they replaced" do
-    app = TestApp.new
-    run_steps(app) do
-      window = app.new_window
-      window.decoration = :server
-      trigger(window, DesktopKit::Action::ToggleWindowDecorations.new)
-      window.decoration.should eq DesktopKit::Decoration::None
-      trigger(window, DesktopKit::Action::ToggleWindowDecorations.new)
-      window.decoration.should eq DesktopKit::Decoration::Server
     end
   end
 

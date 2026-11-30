@@ -1,7 +1,7 @@
 # src/desktop_kit/ui/menu.cr
 module DesktopKit
-  # A menu of actions in sections, with submenus: the window menu
-  # (`App#window_menu=`) and context menus (`Content#context_menu`).
+  # A menu of actions in sections, with submenus, shown as a context menu
+  # (`Content#context_menu`).
   #
   # ```
   # menu = DesktopKit::Menu.build do |items|
@@ -32,7 +32,7 @@ module DesktopKit
       menu
     end
 
-    # Returns the window menu desktop_kit shows by default.
+    # Returns desktop_kit's menu of the window, tab and split actions.
     def self.window : Menu
       build do |menu|
         menu.item DesktopKit.tr("New Window"), Action::NewWindow.new

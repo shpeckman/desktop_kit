@@ -58,14 +58,6 @@ describe "DesktopKit::Panel" do
     end
   end
 
-  it "has no header bar" do
-    run_steps(TestApp.new) do |app|
-      panel = app.new_panel(DesktopKit::Panel.new)
-      panel.@header.visible?.should be_false
-      app.new_window.@header.visible?.should be_true
-    end
-  end
-
   it "refuses to turn an ordinary window into a panel" do
     run_steps(TestApp.new) do |app|
       window = app.new_window

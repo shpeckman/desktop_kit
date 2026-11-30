@@ -1,17 +1,16 @@
 # examples/workspace.cr
 #
-# A workspace in the card style: pane headers with icons, tabs in the
-# header bar, a translucent blurred window, dimmed unfocused splits, the
-# command palette, tmux-like key sequences and a key table.
+# A workspace in the card style: surface icons, a translucent blurred window,
+# dimmed unfocused splits, the command palette, tmux-like key sequences
+# and a key table.
 #
 #   crystal run examples/workspace.cr
 #
-# Shift+Ctrl+P or the search button opens the command palette, which also
-# toggles each part of the style. Ctrl+A starts a sequence: then C opens a
-# tab, R and D split right and down, Z zooms, X closes the split, N and P
-# move to the next and previous tab, H, J, K and L move between splits,
-# and E enters the resize table, where H, J, K and L resize the split
-# until Esc.
+# Shift+Ctrl+P opens the command palette, which also toggles each part of
+# the style. Ctrl+A starts a sequence: then C opens a tab, R and D split
+# right and down, Z zooms, X closes the split, N and P move to the next
+# and previous tab, H, J, K and L move between splits, and E enters the
+# resize table, where H, J, K and L resize the split until Esc.
 require "../src/desktop_kit"
 
 lib LibGtk
@@ -24,9 +23,7 @@ end
 module Workspace
   # The parts of the window style the palette toggles.
   enum Look
-    PaneHeaders
     Cards
-    TabsInHeader
     Translucent
     DimUnfocused
   end
@@ -104,8 +101,6 @@ module Workspace
     end
 
     protected def on_window(window : DesktopKit::Window) : Nil
-      window.subtitle = System.hostname
-      window.pack_end(DesktopKit::Action::ToggleCommandPalette.new, "system-search-symbolic", "Command Palette")
       window.background_blur = true
     end
 
@@ -117,9 +112,7 @@ module Workspace
 
     private def style : DesktopKit::WindowStyle
       DesktopKit::WindowStyle.new(
-        pane_headers: @looks.includes?(Look::PaneHeaders),
         cards: @looks.includes?(Look::Cards),
-        tabs_in_header: @looks.includes?(Look::TabsInHeader),
         opacity: @looks.includes?(Look::Translucent) ? 0.85 : 1.0,
         unfocused_opacity: @looks.includes?(Look::DimUnfocused) ? 0.6 : 1.0)
     end
