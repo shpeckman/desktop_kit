@@ -694,7 +694,6 @@ module DesktopKit
 
     private def destroyed : Nil
       @pick = nil
-      forget_overlays
       release_idle
       stop_sequence_timer
       forget unless @closed

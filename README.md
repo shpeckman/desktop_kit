@@ -251,7 +251,6 @@ elsewhere.
 | `Window#suspended?`              | whether the desktop stopped showing it (`on_window_suspended`)    |
 | `Window#snapshot(path)`          | writes what it shows to a PNG at the output's scale; `false` while not shown or when the file cannot be written |
 | `Window#pick_surface(except:) { \|surface\| }` | labels the active tab's surfaces with a key each and yields the one whose key is typed next; other keys cancel. `#picking?`, `#cancel_pick` |
-| `Window#add_overlay(content, x, y, width, height, modal:)` | shows content over its tabs at a rectangle of the tab area, above earlier overlays, and returns a `Window::Overlay` (`#place`, `#modal=`, `#raise`, `#close`, `#on_outside_press`); input outside the rectangle reaches the splits unless modal, when `#on_outside_press { |button, x, y| }` gets each press there (logical pixels from the overlay's top left corner); the content's `on_close` runs once the overlay closed, by `#close` or with its window. `#overlays` lists them, `#overlay_area` gives the tab area's size in logical pixels |
 | `Surface#swap_with(other)`       | trades places with another surface of its tab; the focus stays |
 | `Surface#float(bounds = nil)`, `#tile` | lifts it out of the splits to float over its tab (`ToggleFloat`), moves a float to *bounds*, splits a float back in |
 | `Surface#floating?`, `#float_bounds` | whether it floats, and where as a `DesktopKit::Bounds`; `nil` for a split |
