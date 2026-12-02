@@ -53,7 +53,7 @@ module DesktopKit
     # Switches the background between the window style's opacity and
     # opaque; false when the style is opaque already.
     protected def toggle_opaque : Bool
-      return false unless @app.window_style.opacity < 1.0
+      return false unless @app.look.window_style.opacity < 1.0
       @opaque = !@opaque
       @opaque ? @widget.add_css_class("opaque") : @widget.remove_css_class("opaque")
       true
@@ -193,7 +193,7 @@ module DesktopKit
     end
 
     protected def perform(target : Window, action : Action::SetWindowTheme) : Bool
-      self.appearance = action.appearance
+      look.appearance = action.appearance
       true
     end
 

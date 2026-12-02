@@ -19,7 +19,7 @@ module DesktopKit
   # ```
   #
   # `#run` drives GTK on a thread of its own. The hooks and actions run on
-  # that thread. `#quit`, `#reload`, `#post`, `#css=` and `#appearance=` are
+  # that thread. `#quit`, `#reload`, `#post`, the setters of `#look` and `#keymap` are
   # callable from any thread; the window and surface methods only from the
   # GTK thread. One application runs at a time.
   abstract class App
@@ -29,12 +29,6 @@ module DesktopKit
     # Whether launching the application again activates the running instance
     # instead of starting a new one.
     getter? single_instance : Bool
-
-    # The application style sheet, applied above the theme.
-    getter css : String = ""
-
-    # The requested appearance.
-    getter appearance : Appearance = Appearance::System
 
     # How long the application keeps running after its last window closes;
     # nil keeps it running until `#quit`.
@@ -52,12 +46,6 @@ module DesktopKit
     # Every `app` action; windows insert it as their `app` group, hiding the
     # GApplication's, which holds only the ipc actions it exports on D-Bus.
     @actions = Pointer(Void).null
-    @provider = Pointer(Void).null
-    @runtime_style = Pointer(Void).null
-    @override_style = Pointer(Void).null
-    @dark_handler = 0_u64
-    @accent_handler = 0_u64
-    @palette_monitor = Pointer(Void).null
     @running = Atomic(Bool).new(false)
     @ready = false
     @windows = [] of Window
@@ -89,6 +77,11 @@ module DesktopKit
     # ```
     def run(arguments : Enumerable(String) = [] of String) : Int32
       raise RuntimeError.new("an application is already running") unless @@current.compare_and_set(nil, self)[1]
+      # Made here, before the GTK thread can ask for them too.
+      keymap
+      look
+      ringer
+      user_idle
       status = 0
       begin
         Signal::INT.trap { quit }
@@ -104,10 +97,6 @@ module DesktopKit
       end
       status
     end
-
-    # Returns the colors of the desktop's color scheme; empty before
-    # startup and on a desktop that shares none.
-    getter system_palette : SystemPalette = SystemPalette.new
 
     # Returns whether the application is running: started up and not yet
     # shutting down.
@@ -160,19 +149,6 @@ module DesktopKit
     # :ditto:
     def watch(io : IO::FileDescriptor, conditions : Source::Condition = :read, &block : Source::Condition ->) : Source
       watch(io.fd, conditions, &block)
-    end
-
-    # Sets the application style sheet; parse errors are logged as warnings.
-    def css=(css : String) : String
-      @css = css
-      UIThread.dispatch { load_css } if running?
-      css
-    end
-
-    def appearance=(appearance : Appearance) : Appearance
-      @appearance = appearance
-      UIThread.dispatch { apply_appearance } if running?
-      appearance
     end
 
     # Sets how long the application keeps running once its last window
@@ -294,7 +270,7 @@ module DesktopKit
 
     # :showdoc:
     #
-    # Called with `#system_palette` whenever it changes after startup.
+    # Called with `Look#system_palette` whenever it changes after startup.
     protected def on_system_palette(palette : SystemPalette) : Nil
     end
 
@@ -454,35 +430,18 @@ module DesktopKit
     private def startup : Nil
       @ready = false
       @session_saved = false
-      @provider = C.gtk_css_provider_new
-      Signals.connect(@provider, "parsing-error", ->(section : Void*, error : Void*) { css_error(section, error) })
-      C.gtk_style_context_add_provider_for_display(C.gdk_display_get_default, @provider, C::STYLE_PROVIDER_PRIORITY_USER)
-      @runtime_style = C.gtk_css_provider_new
-      @override_style = C.gtk_css_provider_new
-      load_runtime_style
-      # Application priority: the system theme and the user's gtk.css
-      # restyle what the runtime style lays out. Only the rules of
-      # WindowStyle#override_css go over them.
-      C.gtk_style_context_add_provider_for_display(C.gdk_display_get_default, @runtime_style, C::STYLE_PROVIDER_PRIORITY_APPLICATION)
-      C.gtk_style_context_add_provider_for_display(C.gdk_display_get_default, @override_style, C::STYLE_PROVIDER_PRIORITY_USER)
-      # Before load_css/apply_appearance: mutators act only while running.
+      # Before the services start: their setters act only while running.
       @running.set(true)
       @actions = C.g_simple_action_group_new
       Action.install(@actions, :app) { |action| perform(self, action) }
       Action.install(@application, :app, ipc_only: true) { |action| perform(self, action) }
-      start_global_shortcuts
-      apply_bindings
-      apply_key_tables
-      load_css
-      apply_appearance
+      keymap.start
+      look.start
       apply_quit_delay
-      watch_user_idle
-      # Appearance applied before connecting: no double on_color_scheme.
-      @dark_handler = Signals.notify(C.adw_style_manager_get_default, "dark", -> { color_scheme_changed })
-      watch_system_palette
+      user_idle.start
       on_startup
       sync_tray
-      color_scheme_changed
+      look.report_scheme
     end
 
     # Restores the saved session on the first activation when
@@ -532,10 +491,9 @@ module DesktopKit
       Systemd.stopping
       on_shutdown
     ensure
-      @global_shortcuts.try(&.release)
-      @global_shortcuts = nil
+      keymap.stop
       release_open_uri
-      release_user_idle
+      user_idle.stop
       release_logout_inhibit
       release_tray
       Source.cancel_all
@@ -543,7 +501,7 @@ module DesktopKit
       undo_stack.clear
       stop_quit_timer
       @holding = false
-      release_bell_sound
+      ringer.stop
       forget_config_errors_dialog
       @windows.clear
       @tabs.clear
@@ -552,24 +510,7 @@ module DesktopKit
         C.g_object_unref(@actions)
         @actions = Pointer(Void).null
       end
-      Signals.disconnect(C.adw_style_manager_get_default, @dark_handler) unless @dark_handler == 0
-      @dark_handler = 0_u64
-      unwatch_system_palette
-      unless @provider.null?
-        C.gtk_style_context_remove_provider_for_display(C.gdk_display_get_default, @provider)
-        C.g_object_unref(@provider)
-        @provider = Pointer(Void).null
-      end
-      unless @runtime_style.null?
-        C.gtk_style_context_remove_provider_for_display(C.gdk_display_get_default, @runtime_style)
-        C.g_object_unref(@runtime_style)
-        @runtime_style = Pointer(Void).null
-      end
-      unless @override_style.null?
-        C.gtk_style_context_remove_provider_for_display(C.gdk_display_get_default, @override_style)
-        C.g_object_unref(@override_style)
-        @override_style = Pointer(Void).null
-      end
+      look.stop
     end
 
     # Holds the application while it should outlive its windows, and
@@ -652,63 +593,6 @@ module DesktopKit
       end
       Portal.register(bus, @id)
       C.g_object_unref(bus)
-    end
-
-    private def load_css : Nil
-      C.gtk_css_provider_load_from_string(@provider, @css) unless @provider.null?
-    end
-
-    private def apply_appearance : Nil
-      scheme = case @appearance
-               in .system? then C::AdwColorScheme::Default
-               in .light?  then C::AdwColorScheme::ForceLight
-               in .dark?   then C::AdwColorScheme::ForceDark
-               end
-      C.adw_style_manager_set_color_scheme(C.adw_style_manager_get_default, scheme)
-    end
-
-    # Reads the system palette and follows its changes: the accent color of
-    # libadwaita and KDE's kdeglobals file.
-    private def watch_system_palette : Nil
-      @system_palette = SystemPalette.read
-      @accent_handler = Signals.notify(C.adw_style_manager_get_default, "accent-color-rgba", -> { system_palette_changed })
-      path = SystemPalette.kde_file || return
-      file = C.g_file_new_for_path(path)
-      error = Pointer(C::GError).null
-      @palette_monitor = C.g_file_monitor_file(file, C::GFileMonitorFlags::None, nil, pointerof(error))
-      C.g_object_unref(file)
-      if @palette_monitor.null?
-        Log.debug { "#{path}: #{GLibError.take(error).message}" } unless error.null?
-        return
-      end
-      Signals.connect(@palette_monitor, "changed", ->(file : Void*, other : Void*, event : Int32) { system_palette_changed })
-    end
-
-    private def unwatch_system_palette : Nil
-      Signals.disconnect(C.adw_style_manager_get_default, @accent_handler) unless @accent_handler == 0
-      @accent_handler = 0_u64
-      return if @palette_monitor.null?
-      C.g_file_monitor_cancel(@palette_monitor)
-      C.g_object_unref(@palette_monitor)
-      @palette_monitor = Pointer(Void).null
-    end
-
-    private def system_palette_changed : Nil
-      palette = SystemPalette.read
-      return if palette == @system_palette
-      @system_palette = palette
-      on_system_palette(palette)
-    end
-
-    private def color_scheme_changed : Nil
-      dark = C.adw_style_manager_get_dark(C.adw_style_manager_get_default) != 0
-      on_color_scheme(dark ? ColorScheme::Dark : ColorScheme::Light)
-    end
-
-    private def css_error(section : Void*, error : Void*) : Nil
-      location = Native.take_string?(C.gtk_css_section_to_string(section))
-      message = Native.string?(error.as(C::GError*).value.message)
-      Log.warn { "css parsing failed at #{location}: #{message}" }
     end
   end
 end

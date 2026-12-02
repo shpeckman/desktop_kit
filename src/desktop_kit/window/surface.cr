@@ -199,20 +199,20 @@ module DesktopKit
       visible
     end
 
-    # Rings the bell as `App#bell` says: beeps, plays `App#bell_sound` and,
+    # Rings the bell as `Ringer#bell` says: beeps, plays `Ringer#sound` and,
     # unless the surface is focused, marks it until it gets the focus: a
     # border, a bell before the tab title, and a request for the user's
     # attention while its window is inactive (`Window#urgent=`).
     def ring_bell : Nil
       return if @closed
-      bell = @app.bell
+      bell = @app.ringer.bell
       if bell.system?
         @host.native.try do |native|
           surface = C.gtk_native_get_surface(native)
           C.gdk_surface_beep(surface) unless surface.null?
         end
       end
-      @app.play_bell_sound if bell.audio?
+      @app.ringer.play if bell.audio?
       return if @focused || @bell_ringing
       @bell_ringing = true
       C.gtk_revealer_set_reveal_child(@bell_border, bell.border? ? 1 : 0)

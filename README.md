@@ -63,7 +63,7 @@ class Hello < DesktopKit::App
   end
 
   protected def on_startup
-    self.css = "window { background: #202020; }"
+    look.css = "window { background: #202020; }"
   end
 
   protected def on_activate
@@ -103,15 +103,15 @@ Hooks, all called on the GTK thread:
 | `on_open(files)`           | with files to open, from `on_command_line` or the desktop |
 | `on_activate`              | at a launch without files, and on each such relaunch of a single instance |
 | `on_color_scheme(scheme)`  | after `on_startup`, then whenever light/dark changes |
-| `on_system_palette(palette)` | whenever the desktop's colors (`#system_palette`) change after startup |
+| `on_system_palette(palette)` | whenever the desktop's colors (`Look#system_palette`) change after startup |
 | `on_reload`                | on `#reload` and SIGUSR2                            |
 | `on_binding_failed(binding, message)` | when the desktop does not bind a global binding |
 | `on_window(window)`        | with each new window, before it is shown            |
 | `on_window_suspended(window, suspended)` | when the desktop stops or resumes showing a window (another workspace, minimized) |
-| `on_user_idle(idle)`       | when the user turns idle after `#idle_timeout`, and when they return |
+| `on_user_idle(idle)`       | when the user turns idle after `UserIdle#timeout`, and when they return |
 | `on_shutdown`              | when quitting, while the windows still exist        |
 
-`App#system_palette` is a `DesktopKit::SystemPalette`: the desktop's colors by
+`Look#system_palette` (`app.look`) is a `DesktopKit::SystemPalette`: the desktop's colors by
 `SystemPalette::Role` (`Background`, `Foreground`, `Accent`, `Link`,
 `Negative`, `Positive`, `SelectionBackground`, ...), read from KDE's
 `kdeglobals` on Plasma and from libadwaita's accent color elsewhere;
@@ -144,9 +144,11 @@ These methods are callable from any thread:
   iteration, so the windows outlive the hook or handler that calls it.
   `#reload` calls `on_reload`, then `Content#on_reload` of every surface's
   content. Both do nothing unless `#running?`.
-- `#css=` sets the application style sheet, applied above the theme;
-  parse errors are logged as warnings.
-- `#window_style=` sets the look of all windows (see Window style).
+- `#look` holds the application's look: `Look#css=` sets the application
+  style sheet, applied above the theme, with parse errors logged as
+  warnings; `Look#appearance=` requests `DesktopKit::Appearance::System`
+  (follow the desktop, the default), `Light` or `Dark`;
+  `Look#window_style=` sets the look of all windows (see Window style).
 - `#undo_timeout=` sets how long `Undo` can reopen closed surfaces, tabs
   and windows; 5 seconds by default, zero turns undo off.
 - `#quit_delay=` sets how long the application keeps running after its
@@ -159,14 +161,12 @@ These methods are callable from any thread:
 - `#config_errors=` shows a list of configuration errors in a dialog that
   offers to reload or to ignore them; an empty list closes it. Errors set
   before `#run` show once the application is active.
-- `#bell=`, `#bell_sound=` and `#bell_volume=` set what a ringing bell
-  does (see Bell).
-- `#appearance=` requests `DesktopKit::Appearance::System` (follow the desktop,
-  the default), `Light` or `Dark`.
-- `#idle_timeout=` sets how long the user may leave the keyboard and
-  pointer alone before `on_user_idle(true)`; `nil`, the default, reports
-  nothing. The desktop decides (and may never tell); `#user_idle?` holds
-  the last report.
+- `#ringer` holds the bell: `Ringer#bell=`, `Ringer#sound=` and
+  `Ringer#volume=` set what a ringing bell does (see Bell).
+- `#user_idle` tells whether the user is idle: `UserIdle#timeout=` sets
+  how long the user may leave the keyboard and pointer alone before
+  `on_user_idle(true)`; `nil`, the default, reports nothing. The desktop
+  decides (and may never tell); `UserIdle#idle?` holds the last report.
 
 On the GTK thread, two methods hook into its main loop and return an
 `DesktopKit::Source`, which `#cancel` stops; quitting cancels every source:
@@ -386,7 +386,7 @@ so tab and split actions act on it.
 
 #### Window style
 
-`App#window_style=` takes an `DesktopKit::WindowStyle`; the defaults give GTK's
+`Look#window_style=` takes a `DesktopKit::WindowStyle`; the defaults give GTK's
 plain look, with every option off:
 
 | Option              | Effect                                                         |
@@ -412,7 +412,7 @@ a theme draws between the surfaces of a split, whose gap divides them.
 ```crystal
 class Hello < DesktopKit::App
   protected def on_startup : Nil
-    self.window_style = DesktopKit::WindowStyle.new(
+    look.window_style = DesktopKit::WindowStyle.new(
       cards: true, opacity: 0.85, unfocused_opacity: 0.7)
   end
 
@@ -425,7 +425,7 @@ end
 The surface widget carries the CSS class `surface`, plus `active` on each
 tab's active surface; its badges are `.surface-badges`. A float carries
 `floating` too and, whatever the style, shows its drag handle and a framed
-card with a shadow. Windows carry `desktop-kit-window`. `App#css=` can restyle them.
+card with a shadow. Windows carry `desktop-kit-window`. `Look#css=` can restyle them.
 
 Closing asks the user first when a surface it closes has
 `Surface#confirm_close = true`: a split, a tab, a window, all windows or
@@ -467,7 +467,7 @@ Plasma, Hyprland or niri; GNOME has none, and `App#panels?` is then false.
 quick = DesktopKit::Panel.new(edge: :top, height: 400, layer: :overlay,
   focus: :on_demand, hide_on_focus_loss: true, name: "quick")
 app.new_panel(quick, shown: false)
-app.bindings = [DesktopKit::Binding.new("super+grave", DesktopKit::Action::TogglePanel.new("quick"), global: true)]
+app.keymap.bindings = [DesktopKit::Binding.new("super+grave", DesktopKit::Action::TogglePanel.new("quick"), global: true)]
 ```
 
 `DesktopKit::IPC.send(app_id, DesktopKit::Action::TogglePanel.new("quick"))` toggles it
@@ -527,7 +527,7 @@ outside them.
 prefs = DesktopKit::Preferences.new("Preferences")
 prefs.page("General", icon: "preferences-system-symbolic") do |page|
   page.group("Appearance", description: "How windows look") do |group|
-    group.switch("Cards", value: true) { |on| app.window_style = DesktopKit::WindowStyle.new(cards: on) }
+    group.switch("Cards", value: true) { |on| app.look.window_style = DesktopKit::WindowStyle.new(cards: on) }
     group.spin("Opacity", value: 1.0, range: 0.2..1.0, step: 0.05, digits: 2) { |value| settings.opacity = value }
     group.choice("Colours", ["System", "Light", "Dark"]) { |index| settings.scheme = index }
   end
@@ -613,13 +613,13 @@ end
 
 #### Bell
 
-`Surface#ring_bell` does what the `DesktopKit::Bell` flags in `App#bell` say;
+`Surface#ring_bell` does what the `DesktopKit::Bell` flags in `Ringer#bell` (`app.ringer`) say;
 the default is `System | Attention | Title`:
 
 | Flag        | Effect                                                            |
 |-------------|-------------------------------------------------------------------|
 | `System`    | beeps through the display server                                  |
-| `Audio`     | plays `App#bell_sound` at `App#bell_volume` (0 to 1, 0.5 by default) |
+| `Audio`     | plays `Ringer#sound` at `Ringer#volume` (0 to 1, 0.5 by default) |
 | `Attention` | the tab needs attention while not selected; an inactive window turns urgent |
 | `Title`     | marks the tab title with 🔔                                       |
 | `Border`    | draws a border around the surface                                 |
@@ -999,11 +999,11 @@ the action lists its own values.
 
 ### Key bindings
 
-`DesktopKit::App#bindings=` sets the key bindings, callable from any thread and
-replacing the previous set:
+`DesktopKit::App#keymap` holds the key bindings; its `Keymap#bindings=` sets
+them, callable from any thread and replacing the previous set:
 
 ```crystal
-app.bindings = [
+app.keymap.bindings = [
   DesktopKit::Binding.new("ctrl+q", DesktopKit::Action::Quit.new),
   DesktopKit::Binding.new("ctrl+shift+e", DesktopKit::Action::NewSplit.new(:right)),
   DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::NewTab.new),
@@ -1024,20 +1024,20 @@ after `+`, as in `"ctrl+>"` or `"a>>"`. `Binding#triggers` lists the
 triggers, `#sequence?` tells whether there are several, `#label` joins
 their labels with spaces (`"Ctrl+A N"`) and `#to_s` gives back the text.
 Sequences cannot be global. A pending sequence waits for its next key until
-`App#sequence_timeout` passes; `nil`, the default, waits indefinitely.
+`Keymap#sequence_timeout` passes; `nil`, the default, waits indefinitely.
 
-`App#key_tables=` sets named key tables, modes that lay their own bindings
+`Keymap#tables=` sets named key tables, modes that lay their own bindings
 over the window's while active:
 
 ```crystal
-app.key_tables = {
+app.keymap.tables = {
   "resize" => [
     DesktopKit::Binding.new("h", DesktopKit::Action::ResizeSplit.new(:left, 20)),
     DesktopKit::Binding.new("l", DesktopKit::Action::ResizeSplit.new(:right, 20)),
     DesktopKit::Binding.new("esc", DesktopKit::Action::DeactivateKeyTable.new),
   ],
 }
-app.bindings = [DesktopKit::Binding.new("ctrl+r", DesktopKit::Action::ActivateKeyTable.new("resize"))]
+app.keymap.bindings = [DesktopKit::Binding.new("ctrl+r", DesktopKit::Action::ActivateKeyTable.new("resize"))]
 ```
 
 `ActivateKeyTable` pushes a table onto the window's stack, up to eight
@@ -1273,7 +1273,7 @@ end
 
 `App#reload`, SIGUSR2 and the `ReloadConfig` action call `on_reload`, where
 the application rereads its configuration and applies what lives on the
-app, such as `#css=`, `#appearance=` and `#bindings=`. Then each surface's
+app, such as `#look`'s style sheet and appearance and `#keymap`'s bindings. Then each surface's
 content gets `Content#on_reload`; an exception there is logged and the
 other contents still reload. Under systemd the reload runs between
 `RELOADING=1` and `READY=1`.

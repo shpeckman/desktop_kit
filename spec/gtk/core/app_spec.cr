@@ -66,24 +66,24 @@ describe DesktopKit::App do
 
   it "reports the color scheme of the requested appearance" do
     app = TestApp.new
-    app.appearance = :dark
-    app.on_activated = ->(app : TestApp) { app.appearance = :light }
+    app.look.appearance = :dark
+    app.on_activated = ->(app : TestApp) { app.look.appearance = :light }
     app.on_scheme = ->(app : TestApp) { app.quit if app.events.last == "scheme light" }
     run_app(app).should eq 0
     app.events.should eq ["startup", "scheme dark", "activate", "scheme light", "shutdown"]
-    app.appearance.should eq DesktopKit::Appearance::Light
+    app.look.appearance.should eq DesktopKit::Appearance::Light
   end
 
   it "logs style sheet errors" do
     app = TestApp.new
-    app.css = "window { colr: red; }"
-    app.on_activated = ->(app : TestApp) { app.css = "label { margin: wide; }"; app.quit }
+    app.look.css = "window { colr: red; }"
+    app.on_activated = ->(app : TestApp) { app.look.css = "label { margin: wide; }"; app.quit }
     Log.capture("desktop_kit") do |logs|
       run_app(app).should eq 0
       logs.check(:warn, /\Acss parsing failed at .+: .+/)
       logs.check(:warn, /\Acss parsing failed at .+: .+/)
     end
-    app.css.should eq "label { margin: wide; }"
+    app.look.css.should eq "label { margin: wide; }"
   end
 
   it "refuses to run while another application runs" do

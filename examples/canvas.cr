@@ -71,7 +71,7 @@ class CanvasApp < DesktopKit::App
   end
 
   protected def on_startup : Nil
-    self.bindings = [
+    keymap.bindings = [
       DesktopKit::Binding.new("ctrl+shift+o", DesktopKit::Action::NewSplit.new(:right)),
       DesktopKit::Binding.new("ctrl+shift+w", DesktopKit::Action::CloseSurface.new),
     ]

@@ -5,7 +5,7 @@ module DesktopKit
     private KEY_TABLE_LIMIT = 8
 
     @sequence = [] of Trigger
-    # Ends the pending sequence after `App#sequence_timeout`; 0 when none
+    # Ends the pending sequence after `Keymap#sequence_timeout`; 0 when none
     # runs.
     @sequence_timer = 0_u32
     @sequence_keys = Pointer(Void).null
@@ -75,7 +75,7 @@ module DesktopKit
     # *once*. False for an unknown table, the innermost one, or a full
     # stack.
     protected def activate_key_table(name : String, once : Bool) : Bool
-      return false unless @app.key_table?(name)
+      return false unless @app.keymap.table?(name)
       return false if @key_tables.last?.try(&.[0]) == name
       if @key_tables.size >= KEY_TABLE_LIMIT
         Log.warn { "key table #{name}: #{KEY_TABLE_LIMIT} tables are active already" }
@@ -105,7 +105,7 @@ module DesktopKit
     private def sequence_key(keyval : UInt32, state : UInt32) : Bool
       return pick_key(keyval) if @pick
       # Fast path: nothing pending, no table, no sequences.
-      return false if @sequence.empty? && @key_tables.empty? && !@app.sequences?
+      return false if @sequence.empty? && @key_tables.empty? && !@app.keymap.sequences?
       event = C.gtk_event_controller_get_current_event(@sequence_keys)
       return false if !event.null? && C.gdk_key_event_is_modifier(event) != 0
       mods = Mods.from_gdk(C::GdkModifierType.new(state))
@@ -115,7 +115,7 @@ module DesktopKit
       {mods, mods & ~consumed}.each do |held|
         trigger = Trigger.new?(keyval, held) || next
         keys = @sequence + [trigger]
-        case match = @app.key_match(@key_tables, keys)
+        case match = @app.keymap.match(@key_tables, keys)
         when Tuple
           action, table = match
           end_sequence
@@ -137,11 +137,11 @@ module DesktopKit
       true
     end
 
-    # Drops the pending sequence after `App#sequence_timeout`, counted from
+    # Drops the pending sequence after `Keymap#sequence_timeout`, counted from
     # its latest key.
     private def restart_sequence_timer : Nil
       stop_sequence_timer
-      timeout = @app.sequence_timeout || return
+      timeout = @app.keymap.sequence_timeout || return
       @sequence_timer = Idle.after(timeout) do
         @sequence_timer = 0_u32
         @sequence.clear

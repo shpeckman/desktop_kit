@@ -4,7 +4,7 @@ module DesktopKit
   # another, that performs an action.
   #
   # ```
-  # app.bindings = [
+  # app.keymap.bindings = [
   #   DesktopKit::Binding.new("ctrl+shift+t", DesktopKit::Action::NewTab.new),
   #   DesktopKit::Binding.new("ctrl+shift+e", DesktopKit::Action::NewSplit.new(:right)),
   #   DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::GotoTab.new(-1)),
@@ -73,7 +73,7 @@ module DesktopKit
 
   # The sequences of a set of bindings, and optionally its single
   # triggers, matched one key at a time.
-  private class Keymap
+  private class KeyMatcher
     EMPTY = new([] of Binding, singles: false)
 
     @actions = {} of Array(Trigger) => Action
@@ -108,24 +108,31 @@ module DesktopKit
     end
   end
 
-  abstract class App
+  # The key bindings of an application (`App#keymap`): the bindings, the
+  # key tables and how long a key sequence waits.
+  #
+  # ```
+  # app.keymap.bindings = [DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::GotoTab.new(-1))]
+  # app.keymap.tables = {"resize" => [DesktopKit::Binding.new("escape", DesktopKit::Action::DeactivateKeyTable.new)]}
+  # app.keymap.sequence_timeout = 2.seconds
+  # ```
+  class Keymap
     @bindings = [] of Binding
     @accelerated = [] of String
-    # Typed explicitly: inferred from Keymap::EMPTY it widened to
-    # `App | Keymap` in subclasses.
-    @binding_keymap : Keymap = Keymap::EMPTY
-    @key_tables = {} of String => Array(Binding)
-    @key_table_maps = {} of String => Keymap
+    # Typed explicitly: inferred from KeyMatcher::EMPTY it widened to a
+    # union.
+    @matcher : KeyMatcher = KeyMatcher::EMPTY
+    @tables = {} of String => Array(Binding)
+    @table_matchers = {} of String => KeyMatcher
     @global_shortcuts : GlobalShortcuts?
 
-    # Returns how long a started key sequence waits for its next key before
-    # it is dropped; `nil`, the default, waits indefinitely.
-    getter sequence_timeout : Time::Span? = nil
+    # How long a started key sequence waits for its next key before it is
+    # dropped; `nil`, the default, waits indefinitely. A change applies
+    # from the next key of a sequence on.
+    property sequence_timeout : Time::Span? = nil
 
-    # Sets how long a started key sequence waits for its next key; it
-    # applies from the next key of a sequence on.
-    def sequence_timeout=(timeout : Time::Span?) : Time::Span?
-      @sequence_timeout = timeout
+    # :nodoc:
+    def initialize(@app : App, @failed : Binding, String ->)
     end
 
     # Returns the key bindings.
@@ -140,17 +147,17 @@ module DesktopKit
     # sequence waits for its next trigger after each one; any other key
     # ends it, and a single trigger that starts a sequence is ignored. Global
     # bindings are registered with the desktop's global shortcuts portal,
-    # which may ask the user to confirm them; `#on_binding_failed` reports
-    # those it does not bind.
+    # which may ask the user to confirm them; `App#on_binding_failed`
+    # reports those it does not bind.
     def bindings=(bindings : Enumerable(Binding)) : Enumerable(Binding)
       @bindings = bindings.to_a
-      UIThread.dispatch { apply_bindings } if running?
+      UIThread.dispatch { apply } if @app.running?
       bindings
     end
 
     # Returns the key tables by name.
-    def key_tables : Hash(String, Array(Binding))
-      @key_tables.transform_values(&.dup)
+    def tables : Hash(String, Array(Binding))
+      @tables.transform_values(&.dup)
     end
 
     # Replaces the key tables: named sets of bindings that
@@ -160,16 +167,99 @@ module DesktopKit
     # The innermost active table matches a key first, then the next one
     # and finally the bindings; keys none of them match pass through.
     # Raises `ArgumentError` for a global binding.
-    def key_tables=(tables : Hash(String, Array(Binding))) : Hash(String, Array(Binding))
+    def tables=(tables : Hash(String, Array(Binding))) : Hash(String, Array(Binding))
       tables.each do |name, bindings|
         bindings.each do |binding|
           raise ArgumentError.new("key table #{name}: binding #{binding} cannot be global") if binding.global?
         end
       end
-      @key_tables = tables.transform_values(&.dup)
-      UIThread.dispatch { apply_key_tables } if running?
+      @tables = tables.transform_values(&.dup)
+      UIThread.dispatch { apply_tables } if @app.running?
       tables
     end
+
+    # Matches *keys* against the active *tables*, innermost (last) first,
+    # then against the sequences: returns the completed action with the
+    # name of its table (nil for the bindings), `true` when a sequence
+    # starts with *keys*, or nil.
+    protected def match(tables : Array({String, Bool}), keys : Array(Trigger)) : {Action, String?} | Bool | Nil
+      tables.reverse_each do |(name, _)|
+        case match = @table_matchers[name]?.try(&.match(keys))
+        when Action then return {match, name}
+        when true   then return true
+        end
+      end
+      case match = @matcher.match(keys)
+      when Action then {match, nil}
+      else             match
+      end
+    end
+
+    protected def sequences? : Bool
+      !@matcher.empty?
+    end
+
+    protected def table?(name : String) : Bool
+      @table_matchers.has_key?(name)
+    end
+
+    # Connects to the desktop's global shortcuts and applies the bindings
+    # and tables set so far; the application calls it when it starts.
+    protected def start : Nil
+      connection = C.g_application_get_dbus_connection(@app)
+      unless connection.null?
+        @global_shortcuts = GlobalShortcuts.new(connection, ->(binding : Binding) { perform_global(binding.action) }, @failed)
+      end
+      apply
+      apply_tables
+    end
+
+    protected def stop : Nil
+      @global_shortcuts.try(&.release)
+      @global_shortcuts = nil
+    end
+
+    # Sets the GTK accelerators of the local bindings, clearing those of the
+    # previous set, collects the sequences and registers the global
+    # bindings.
+    private def apply : Nil
+      return if @app.to_unsafe.null?
+      @global_shortcuts.try(&.bind(@bindings))
+      @accelerated.each { |name| set_accels(name, [] of String) }
+      @matcher = KeyMatcher.new(@bindings.reject(&.global?), singles: false)
+      seen = Set(Trigger).new
+      accels = {} of String => Array(String)
+      @bindings.each do |binding|
+        next if binding.global? || binding.sequence? || !seen.add?(binding.trigger)
+        if @matcher.prefix?(binding.triggers)
+          Log.warn { "binding #{binding}: a sequence starts with it" }
+          next
+        end
+        (accels[binding.action.detailed_name] ||= [] of String) << binding.trigger.to_gtk_accel
+      end
+      accels.each { |name, list| set_accels(name, list) }
+      @accelerated = accels.keys
+    end
+
+    private def apply_tables : Nil
+      @table_matchers = @tables.transform_values { |bindings| KeyMatcher.new(bindings, singles: true) }
+    end
+
+    # Performs *action* of an activated global binding on the focused
+    # target of its scope.
+    private def perform_global(action : Action) : Nil
+      return if @app.perform_in(@app.active_window, action)
+      Log.warn { "global binding: action #{action.detailed_name} not handled" }
+    end
+
+    private def set_accels(name : String, accels : Array(String)) : Nil
+      C.gtk_application_set_accels_for_action(@app, name, Native.strv(accels))
+    end
+  end
+
+  abstract class App
+    # The key bindings, key tables and sequence timeout.
+    getter keymap : Keymap { Keymap.new(self, ->(binding : Binding, message : String) { on_binding_failed(binding, message) }) }
 
     # :showdoc:
     #
@@ -177,31 +267,6 @@ module DesktopKit
     # says why. Logs a warning by default.
     protected def on_binding_failed(binding : Binding, message : String) : Nil
       Log.warn { "global binding #{binding.trigger}: #{message}" }
-    end
-
-    # Matches *keys* against the active *tables*, innermost (last) first,
-    # then against the sequences: returns the completed action with the
-    # name of its table (nil for the bindings), `true` when a sequence
-    # starts with *keys*, or nil.
-    protected def key_match(tables : Array({String, Bool}), keys : Array(Trigger)) : {Action, String?} | Bool | Nil
-      tables.reverse_each do |(name, _)|
-        case match = @key_table_maps[name]?.try(&.match(keys))
-        when Action then return {match, name}
-        when true   then return true
-        end
-      end
-      case match = @binding_keymap.match(keys)
-      when Action then {match, nil}
-      else             match
-      end
-    end
-
-    protected def sequences? : Bool
-      !@binding_keymap.empty?
-    end
-
-    protected def key_table?(name : String) : Bool
-      @key_table_maps.has_key?(name)
     end
 
     # Performs *action* on the target of its scope in *window*: the window,
@@ -215,50 +280,6 @@ module DesktopKit
                in .split?  then window.try(&.active_surface)
                end
       !target.nil? && perform(target, action)
-    end
-
-    # Sets the GTK accelerators of the local bindings, clearing those of the
-    # previous set, collects the sequences and registers the global
-    # bindings.
-    private def apply_bindings : Nil
-      return if @application.null?
-      @global_shortcuts.try(&.bind(@bindings))
-      @accelerated.each { |name| set_accels(name, [] of String) }
-      @binding_keymap = Keymap.new(@bindings.reject(&.global?), singles: false)
-      seen = Set(Trigger).new
-      accels = {} of String => Array(String)
-      @bindings.each do |binding|
-        next if binding.global? || binding.sequence? || !seen.add?(binding.trigger)
-        if @binding_keymap.prefix?(binding.triggers)
-          Log.warn { "binding #{binding}: a sequence starts with it" }
-          next
-        end
-        (accels[binding.action.detailed_name] ||= [] of String) << binding.trigger.to_gtk_accel
-      end
-      accels.each { |name, list| set_accels(name, list) }
-      @accelerated = accels.keys
-    end
-
-    private def apply_key_tables : Nil
-      @key_table_maps = @key_tables.transform_values { |bindings| Keymap.new(bindings, singles: true) }
-    end
-
-    private def start_global_shortcuts : Nil
-      connection = C.g_application_get_dbus_connection(@application)
-      return if connection.null?
-      @global_shortcuts = GlobalShortcuts.new(connection,
-        ->(binding : Binding) { perform_global(binding.action) },
-        ->(binding : Binding, message : String) { on_binding_failed(binding, message) })
-    end
-
-    # Performs *action* of an activated global binding on the focused
-    # target of its scope.
-    private def perform_global(action : Action) : Nil
-      Log.warn { "global binding: action #{action.detailed_name} not handled" } unless perform_in(active_window, action)
-    end
-
-    private def set_accels(name : String, accels : Array(String)) : Nil
-      C.gtk_application_set_accels_for_action(@application, name, Native.strv(accels))
     end
   end
 end

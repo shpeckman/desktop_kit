@@ -1,7 +1,7 @@
 # src/desktop_kit/desktop/system_palette.cr
 module DesktopKit
   # The colors of the desktop's color scheme by the role they play, as
-  # `App#system_palette` holds them; a role the desktop does not share is
+  # `Look#system_palette` holds them; a role the desktop does not share is
   # missing.
   struct SystemPalette
     # What a color of the desktop's scheme is for.

@@ -103,7 +103,7 @@ describe "DesktopKit actions" do
 
   it "applies the local bindings as accelerators and replaces them" do
     app = ActionApp.new
-    app.bindings = [
+    app.keymap.bindings = [
       DesktopKit::Binding.new("ctrl+q", DesktopKit::Action::Quit.new),
       DesktopKit::Binding.new("ctrl+shift+q", DesktopKit::Action::Quit.new),
       DesktopKit::Binding.new("ctrl+shift+e", DesktopKit::Action::NewSplit.new(:right)),
@@ -115,7 +115,7 @@ describe "DesktopKit actions" do
     names = {"app.quit", "split.new-split::right", "app.close-all-windows", "app.new-window", "app.reload-config"}
     app.on_activated = ->(app : TestApp) do
       names.each { |name| before[name] = accels(app, name) }
-      app.bindings = [DesktopKit::Binding.new("ctrl+r", DesktopKit::Action::ReloadConfig.new)]
+      app.keymap.bindings = [DesktopKit::Binding.new("ctrl+r", DesktopKit::Action::ReloadConfig.new)]
       names.each { |name| after[name] = accels(app, name) }
       app.quit
     end
@@ -134,6 +134,6 @@ describe "DesktopKit actions" do
       "app.new-window"         => [] of String,
       "app.reload-config"      => ["<Control>r"],
     })
-    app.bindings.size.should eq 1
+    app.keymap.bindings.size.should eq 1
   end
 end

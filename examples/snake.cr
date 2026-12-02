@@ -194,8 +194,8 @@ module Snake
     end
 
     protected def on_startup : Nil
-      self.window_style = DesktopKit::WindowStyle.new(cards: true, unfocused_opacity: 0.7)
-      self.bindings = [
+      look.window_style = DesktopKit::WindowStyle.new(cards: true, unfocused_opacity: 0.7)
+      keymap.bindings = [
         DesktopKit::Binding.new("ctrl+shift+o", DesktopKit::Action::NewSplit.new(:right)),
         DesktopKit::Binding.new("ctrl+q", DesktopKit::Action::Quit.new),
       ]

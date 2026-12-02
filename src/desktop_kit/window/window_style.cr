@@ -3,7 +3,7 @@ module DesktopKit
   # Look of the application's windows and the surfaces in them.
   #
   # ```
-  # app.window_style = DesktopKit::WindowStyle.new(
+  # app.look.window_style = DesktopKit::WindowStyle.new(
   #   cards: true, opacity: 0.85, unfocused_opacity: 0.7, gap: 6)
   # ```
   struct WindowStyle
@@ -69,27 +69,6 @@ module DesktopKit
           css << "window.desktop-kit-window paned > separator { background: none; box-shadow: none; }\n"
         end
       end
-    end
-  end
-
-  abstract class App
-    @window_style = WindowStyle.new
-
-    getter window_style : WindowStyle
-
-    # Restyles the windows, the open ones included.
-    def window_style=(style : WindowStyle) : WindowStyle
-      @window_style = style
-      UIThread.dispatch { load_runtime_style } if running?
-      style
-    end
-
-    # Loads the runtime's own style sheet and that of `#window_style`.
-    private def load_runtime_style : Nil
-      # Provider ivar is `@runtime_style`: `@style` collided with a spec
-      # subclass ivar (subclasses share the ivar namespace).
-      C.gtk_css_provider_load_from_string(@runtime_style, Surface::STYLE + Window::STYLE + @window_style.to_css)
-      C.gtk_css_provider_load_from_string(@override_style, @window_style.override_css)
     end
   end
 end

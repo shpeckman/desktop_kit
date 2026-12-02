@@ -1,39 +1,43 @@
 # src/desktop_kit/wayland/user_idle.cr
 module DesktopKit
-  abstract class App
-    @idle_timeout : Time::Span?
-    @idle_notification : Wayland::Proxy?
-
+  # Whether the user left the keyboard and pointer alone (`App#user_idle`).
+  #
+  # ```
+  # app.user_idle.timeout = 5.minutes
+  # app.user_idle.idle? # => false
+  # ```
+  class UserIdle
     # Returns how long the user may leave the keyboard and pointer alone
-    # before `#on_user_idle` reports them idle, or `nil` when nothing is
+    # before `App#on_user_idle` reports them idle, or `nil` when nothing is
     # reported.
-    getter idle_timeout : Time::Span?
+    getter timeout : Time::Span? = nil
 
-    # Returns whether the user is idle; see `#idle_timeout`.
-    getter? user_idle = false
+    # Returns whether the user is idle; see `#timeout`.
+    getter? idle = false
+
+    @notification : Wayland::Proxy? = nil
+
+    # :nodoc:
+    def initialize(@app : App, @changed : Bool ->)
+    end
 
     # Sets how long the user may leave the keyboard and pointer alone
-    # before `#on_user_idle` reports them idle; `nil` stops the reports.
+    # before `App#on_user_idle` reports them idle; `nil` stops the reports.
+    # Callable from any thread.
     #
     # The desktop decides when the user is idle and may not tell at all;
     # while an application keeps the desktop awake (see
     # `Window#idle_inhibited=`) the user never turns idle.
-    def idle_timeout=(timeout : Time::Span?) : Time::Span?
-      @idle_timeout = timeout
-      UIThread.dispatch { watch_user_idle } if running?
+    def timeout=(timeout : Time::Span?) : Time::Span?
+      @timeout = timeout
+      UIThread.dispatch { start } if @app.running?
       timeout
     end
 
-    # :showdoc:
-    #
-    # Called when the user turns *idle* once `#idle_timeout` passed without
-    # input, and when they come back.
-    protected def on_user_idle(idle : Bool) : Nil
-    end
-
-    private def watch_user_idle : Nil
-      release_user_idle
-      timeout = @idle_timeout || return
+    # Asks the desktop to tell when the user turns idle after `#timeout`.
+    protected def start : Nil
+      stop
+      timeout = @timeout || return
       display = C.gdk_display_get_default
       return if display.null?
       notifier = Wayland.globals(display).try(&.idle_notifier) || return
@@ -46,23 +50,36 @@ module DesktopKit
         C.gdk_wayland_seat_get_wl_seat(seat))
       notification.listen do |opcode, _args|
         case opcode
-        when Wayland::IDLE_IDLED   then user_idle_changed(true)
-        when Wayland::IDLE_RESUMED then user_idle_changed(false)
+        when Wayland::IDLE_IDLED   then idle_changed(true)
+        when Wayland::IDLE_RESUMED then idle_changed(false)
         end
       end
-      @idle_notification = notification
+      @notification = notification
     end
 
-    private def user_idle_changed(idle : Bool) : Nil
-      return if idle == @user_idle
-      @user_idle = idle
-      on_user_idle(idle)
+    # Stops the reports; the user counts as back.
+    protected def stop : Nil
+      @notification.try(&.destroy(Wayland::IDLE_NOTIFICATION_DESTROY))
+      @notification = nil
+      idle_changed(false)
     end
 
-    private def release_user_idle : Nil
-      @idle_notification.try(&.destroy(Wayland::IDLE_NOTIFICATION_DESTROY))
-      @idle_notification = nil
-      user_idle_changed(false)
+    private def idle_changed(idle : Bool) : Nil
+      return if idle == @idle
+      @idle = idle
+      @changed.call(idle)
+    end
+  end
+
+  abstract class App
+    # Whether the user is idle, and after how long they count as idle.
+    getter user_idle : UserIdle { UserIdle.new(self, ->(idle : Bool) { on_user_idle(idle) }) }
+
+    # :showdoc:
+    #
+    # Called when the user turns *idle* once `UserIdle#timeout` passed
+    # without input, and when they come back.
+    protected def on_user_idle(idle : Bool) : Nil
     end
   end
 end

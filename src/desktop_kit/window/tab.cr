@@ -76,7 +76,7 @@ module DesktopKit
     def title : String
       title = @title_override || @active.try(&.shown_title) || Window.default_title
       title = ZOOM_MARK + title if zoomed?
-      title = BELL_MARK + title if @app.bell.title? && any_surface?(&.bell_ringing?)
+      title = BELL_MARK + title if @app.ringer.bell.title? && any_surface?(&.bell_ringing?)
       title
     end
 

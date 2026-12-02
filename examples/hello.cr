@@ -34,8 +34,8 @@ module Hello
     end
 
     protected def on_startup : Nil
-      self.css = STYLES[@style]
-      self.bindings = [
+      look.css = STYLES[@style]
+      keymap.bindings = [
         DesktopKit::Binding.new("ctrl+shift+n", DesktopKit::Action::NewWindow.new),
         DesktopKit::Binding.new("ctrl+shift+t", DesktopKit::Action::NewTab.new),
         DesktopKit::Binding.new("ctrl+shift+o", DesktopKit::Action::NewSplit.new(:right)),
@@ -60,7 +60,7 @@ module Hello
     # Switches between the styles, as a reread configuration would.
     protected def on_reload : Nil
       @style = (@style + 1) % STYLES.size
-      self.css = STYLES[@style]
+      look.css = STYLES[@style]
       puts "reloaded: #{STYLES[@style]}"
     end
 

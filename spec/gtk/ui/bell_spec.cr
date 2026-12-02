@@ -14,21 +14,21 @@ describe DesktopKit::Bell do
 
   it "beeps, marks the title and asks for attention by default" do
     app = TestApp.new
-    app.bell.should eq DesktopKit::Bell::System | DesktopKit::Bell::Attention | DesktopKit::Bell::Title
+    app.ringer.bell.should eq DesktopKit::Bell::System | DesktopKit::Bell::Attention | DesktopKit::Bell::Title
   end
 
   it "clamps the volume" do
     app = TestApp.new
-    app.bell_volume.should eq 0.5
-    (app.bell_volume = 2.0).should eq 1.0
-    app.bell_volume.should eq 1.0
-    app.bell_volume = -1.0
-    app.bell_volume.should eq 0.0
+    app.ringer.volume.should eq 0.5
+    (app.ringer.volume = 2.0).should eq 1.0
+    app.ringer.volume.should eq 1.0
+    app.ringer.volume = -1.0
+    app.ringer.volume.should eq 0.0
   end
 
   it "draws only the border when the bell is Border" do
     run_steps(TestApp.new) do |app|
-      app.bell = DesktopKit::Bell::Border
+      app.ringer.bell = DesktopKit::Bell::Border
       window = app.new_window
       first = window.active_surface.not_nil!
       first.title = "shell"
@@ -51,7 +51,7 @@ describe DesktopKit::Bell do
 
   it "rings without marks when the bell is empty" do
     run_steps(TestApp.new) do |app|
-      app.bell = DesktopKit::Bell::None
+      app.ringer.bell = DesktopKit::Bell::None
       window = app.new_window
       first = window.active_surface.not_nil!
       first.title = "shell"
@@ -67,23 +67,23 @@ describe DesktopKit::Bell do
 
   it "plays the bell sound and survives a missing file" do
     run_steps(TestApp.new) do |app|
-      app.bell = DesktopKit::Bell::Audio
+      app.ringer.bell = DesktopKit::Bell::Audio
       window = app.new_window
       surface = window.active_surface.not_nil!
       surface.ring_bell
-      app.@bell_media.null?.should be_true
+      app.ringer.@media.null?.should be_true
 
       # The harness runs without a media backend, so every file fails.
-      app.bell_sound = Path["/nonexistent/bell.oga"]
+      app.ringer.sound = Path["/nonexistent/bell.oga"]
       Log.capture("desktop_kit") do |logs|
         surface.ring_bell
         settle
         logs.check(:warn, /\Abell sound \/nonexistent\/bell\.oga: /)
       end
-      app.@bell_media.null?.should be_false
-      media = app.@bell_media
+      app.ringer.@media.null?.should be_false
+      media = app.ringer.@media
       surface.ring_bell
-      app.@bell_media.should eq media
+      app.ringer.@media.should eq media
     end
   end
 end

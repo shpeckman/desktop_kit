@@ -19,7 +19,7 @@ describe "key sequences" do
   it "performs the action once the sequence completes" do
     app = TestApp.new
     run_steps(app) do
-      app.bindings = [
+      app.keymap.bindings = [
         DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::NewTab.new),
         DesktopKit::Binding.new("ctrl+a>ctrl+b>s", DesktopKit::Action::NewSplit.new(:right)),
       ]
@@ -39,7 +39,7 @@ describe "key sequences" do
   it "ends the sequence on another key and drops that key" do
     app = TestApp.new
     run_steps(app) do
-      app.bindings = [DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::NewTab.new)]
+      app.keymap.bindings = [DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::NewTab.new)]
       window = app.new_window
       settle
       press(window, 'x').should be_false
@@ -53,8 +53,8 @@ describe "key sequences" do
   it "ends the sequence after the sequence timeout" do
     app = TestApp.new
     run_steps(app) do
-      app.sequence_timeout = 400.milliseconds
-      app.bindings = [DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::NewTab.new)]
+      app.keymap.sequence_timeout = 400.milliseconds
+      app.keymap.bindings = [DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::NewTab.new)]
       window = app.new_window
       settle
       press(window, 'a', CTRL).should be_true
@@ -71,8 +71,8 @@ describe "key sequences" do
   it "waits for the next key without a sequence timeout" do
     app = TestApp.new
     run_steps(app) do
-      app.sequence_timeout.should be_nil
-      app.bindings = [DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::NewTab.new)]
+      app.keymap.sequence_timeout.should be_nil
+      app.keymap.bindings = [DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::NewTab.new)]
       window = app.new_window
       settle
       press(window, 'a', CTRL).should be_true
@@ -85,7 +85,7 @@ describe "key sequences" do
   it "ignores modifier keys while waiting" do
     app = TestApp.new
     run_steps(app) do
-      app.bindings = [DesktopKit::Binding.new("ctrl+a>shift+n", DesktopKit::Action::NewTab.new)]
+      app.keymap.bindings = [DesktopKit::Binding.new("ctrl+a>shift+n", DesktopKit::Action::NewTab.new)]
       window = app.new_window
       settle
       press(window, 'a', CTRL).should be_true
@@ -97,7 +97,7 @@ describe "key sequences" do
   it "lets keys through without sequences" do
     app = TestApp.new
     run_steps(app) do
-      app.bindings = [DesktopKit::Binding.new("ctrl+t", DesktopKit::Action::NewTab.new)]
+      app.keymap.bindings = [DesktopKit::Binding.new("ctrl+t", DesktopKit::Action::NewTab.new)]
       window = app.new_window
       settle
       press(window, 'a', CTRL).should be_false

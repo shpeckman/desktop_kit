@@ -56,7 +56,7 @@ module DesktopKit
     # Shows the keyboard shortcuts of the application over the window.
     DesktopKit.action ShowShortcuts, "show-shortcuts", scope: :window
 
-    # Lays the key table *table* of `App#key_tables` over the window's
+    # Lays the key table *table* of `Keymap#tables` over the window's
     # bindings. Does nothing when it is already the innermost table.
     DesktopKit.action ActivateKeyTable, "activate-key-table", scope: :window, payload: {table: String}
 

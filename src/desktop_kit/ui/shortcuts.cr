@@ -124,7 +124,7 @@ module DesktopKit
 
   abstract class App
     protected def perform(target : Window, action : Action::ShowShortcuts) : Bool
-      target.show_shortcuts(@commands, @bindings, @key_tables)
+      target.show_shortcuts(@commands, keymap.bindings, keymap.tables)
       true
     end
   end

@@ -81,7 +81,7 @@ module Dialogs
     end
 
     protected def on_startup : Nil
-      self.bindings = BINDINGS
+      keymap.bindings = BINDINGS
     end
 
     protected def on_activate : Nil

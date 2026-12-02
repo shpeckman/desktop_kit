@@ -251,7 +251,7 @@ module DesktopKit
     end
 
     protected def perform(target : Window, action : Action::ToggleCommandPalette) : Bool
-      target.toggle_command_palette(@commands, @bindings)
+      target.toggle_command_palette(@commands, keymap.bindings)
       true
     end
   end

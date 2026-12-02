@@ -36,7 +36,7 @@ module QuickPanel
     end
 
     protected def on_startup : Nil
-      self.bindings = [
+      keymap.bindings = [
         DesktopKit::Binding.new("ctrl+shift+alt+space", TOGGLE, global: true),
         DesktopKit::Binding.new("Escape", TOGGLE),
         DesktopKit::Binding.new("ctrl+shift+t", DesktopKit::Action::NewTab.new),

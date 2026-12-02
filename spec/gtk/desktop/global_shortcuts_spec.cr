@@ -38,7 +38,7 @@ describe "DesktopKit::App global bindings" do
   it "binds the global bindings and performs their actions on activation" do
     FakePortal.serve do |portal|
       app = ShortcutApp.new
-      app.bindings = global_bindings
+      app.keymap.bindings = global_bindings
       run_steps(app) do
         eventually { portal.shortcuts.size == 2 }.should be_true
         portal.shortcuts.should eq [
@@ -57,7 +57,7 @@ describe "DesktopKit::App global bindings" do
   it "reports the global bindings the desktop leaves out" do
     FakePortal.serve(deny: [xdg("ctrl+shift+t")]) do
       app = ShortcutApp.new
-      app.bindings = global_bindings
+      app.keymap.bindings = global_bindings
       run_steps(app) do
         eventually { app.failures.size == 1 }.should be_true
         app.failures.should eq [{"shift+ctrl+t", "the desktop did not bind the shortcut"}]
@@ -68,7 +68,7 @@ describe "DesktopKit::App global bindings" do
   it "reports every global binding when the desktop refuses the request" do
     FakePortal.serve(response: 1_u32) do
       app = ShortcutApp.new
-      app.bindings = global_bindings
+      app.keymap.bindings = global_bindings
       run_steps(app) do
         eventually { app.failures.size == 2 }.should be_true
         app.failures.should eq [
@@ -82,13 +82,13 @@ describe "DesktopKit::App global bindings" do
   it "closes the session when the bindings change and at shutdown" do
     FakePortal.serve do |portal|
       app = ShortcutApp.new
-      app.bindings = global_bindings
+      app.keymap.bindings = global_bindings
       run_steps(app) do
         eventually { portal.shortcuts.size == 2 }.should be_true
-        app.bindings = [] of DesktopKit::Binding
+        app.keymap.bindings = [] of DesktopKit::Binding
         eventually { portal.closed.size == 1 }.should be_true
         portal.sessions.size.should eq 1
-        app.bindings = global_bindings.first(1)
+        app.keymap.bindings = global_bindings.first(1)
         eventually { portal.shortcuts.size == 3 }.should be_true
       end
       FakePortal.poll { portal.closed.size == 2 }.should be_true
@@ -98,7 +98,7 @@ describe "DesktopKit::App global bindings" do
 
   it "reports the global bindings when no portal runs" do
     app = ShortcutApp.new
-    app.bindings = global_bindings
+    app.keymap.bindings = global_bindings
     run_steps(app) do
       eventually { app.failures.size == 2 }.should be_true
       app.failures.map(&.first).should eq ["shift+ctrl+n", "shift+ctrl+t"]

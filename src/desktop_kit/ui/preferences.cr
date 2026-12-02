@@ -7,7 +7,7 @@ module DesktopKit
   # prefs = DesktopKit::Preferences.new(DesktopKit.tr("Preferences"))
   # prefs.page("General", icon: "preferences-system-symbolic") do |page|
   #   page.group("Appearance") do |group|
-  #     group.switch("Dark mode", value: true) { |dark| app.appearance = ... }
+  #     group.switch("Dark mode", value: true) { |dark| app.look.appearance = ... }
   #     group.spin("Font size", value: 12.0, range: 6.0..72.0) { |size| ... }
   #     group.choice("Theme", ["Light", "Dark"]) { |index| ... }
   #   end

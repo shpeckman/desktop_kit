@@ -52,12 +52,12 @@ module Workspace
     end
 
     protected def on_startup : Nil
-      self.css = CSS
-      self.window_style = style
+      look.css = CSS
+      look.window_style = style
       self.commands = DesktopKit::Command.defaults + Look.values.map do |look|
         DesktopKit::Command.new("Toggle #{look.to_s.underscore.tr("_", " ").capitalize}", ToggleLook.new(look), "style look")
       end
-      self.key_tables = {
+      keymap.tables = {
         "resize" => [
           DesktopKit::Binding.new("h", DesktopKit::Action::ResizeSplit.new(:left, 20)),
           DesktopKit::Binding.new("l", DesktopKit::Action::ResizeSplit.new(:right, 20)),
@@ -66,7 +66,7 @@ module Workspace
           DesktopKit::Binding.new("esc", DesktopKit::Action::DeactivateKeyTable.new),
         ],
       }
-      self.bindings = [
+      keymap.bindings = [
         DesktopKit::Binding.new("ctrl+shift+p", DesktopKit::Action::ToggleCommandPalette.new),
         DesktopKit::Binding.new("ctrl+a>c", DesktopKit::Action::NewTab.new),
         DesktopKit::Binding.new("ctrl+a>r", DesktopKit::Action::NewSplit.new(:right)),
@@ -106,7 +106,7 @@ module Workspace
 
     protected def perform(target : DesktopKit::App, action : ToggleLook) : Bool
       @looks.includes?(action.look) ? @looks.delete(action.look) : @looks.add(action.look)
-      self.window_style = style
+      look.window_style = style
       true
     end
 

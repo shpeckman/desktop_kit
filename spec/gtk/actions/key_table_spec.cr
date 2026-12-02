@@ -37,7 +37,7 @@ describe "key tables" do
   it "takes the table's keys until it is deactivated" do
     app = TestApp.new
     run_steps(app) do
-      app.key_tables = TABLES
+      app.keymap.tables = TABLES
       window = app.new_window
       settle
       press(window, 'n').should be_false
@@ -60,7 +60,7 @@ describe "key tables" do
   it "follows sequences inside a table and shows the pending keys" do
     app = TestApp.new
     run_steps(app) do
-      app.key_tables = TABLES
+      app.keymap.tables = TABLES
       window = app.new_window
       settle
       trigger(window, DesktopKit::Action::NewTab.new)
@@ -76,8 +76,8 @@ describe "key tables" do
   it "searches the innermost table first and the bindings last" do
     app = TestApp.new
     run_steps(app) do
-      app.bindings = [DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::NewSplit.new(:down))]
-      app.key_tables = TABLES
+      app.keymap.bindings = [DesktopKit::Binding.new("ctrl+a>n", DesktopKit::Action::NewSplit.new(:down))]
+      app.keymap.tables = TABLES
       window = app.new_window
       settle
       trigger(window, DesktopKit::Action::ActivateKeyTable.new("tabs"))
@@ -98,7 +98,7 @@ describe "key tables" do
   it "drops a table activated once after its first binding" do
     app = TestApp.new
     run_steps(app) do
-      app.key_tables = TABLES
+      app.keymap.tables = TABLES
       window = app.new_window
       settle
       trigger(window, DesktopKit::Action::ActivateKeyTableOnce.new("tabs"))
@@ -114,7 +114,7 @@ describe "key tables" do
   it "ignores unknown tables, repeats and more than eight" do
     app = TestApp.new
     run_steps(app) do
-      app.key_tables = TABLES
+      app.keymap.tables = TABLES
       window = app.new_window
       settle
       trigger(window, DesktopKit::Action::ActivateKeyTable.new("missing"))
@@ -132,7 +132,7 @@ describe "key tables" do
   it "rejects global bindings" do
     app = TestApp.new
     expect_raises(ArgumentError, "key table t: binding ctrl+n cannot be global") do
-      app.key_tables = {"t" => [DesktopKit::Binding.new("ctrl+n", DesktopKit::Action::NewTab.new, global: true)]}
+      app.keymap.tables = {"t" => [DesktopKit::Binding.new("ctrl+n", DesktopKit::Action::NewTab.new, global: true)]}
     end
   end
 end

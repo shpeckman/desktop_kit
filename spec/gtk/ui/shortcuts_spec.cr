@@ -11,13 +11,13 @@ describe "keyboard shortcuts dialog" do
   it "lists the bindings per scope and key table" do
     app = TestApp.new
     run_steps(app) do
-      app.bindings = [
+      app.keymap.bindings = [
         DesktopKit::Binding.new("ctrl+shift+t", DesktopKit::Action::NewTab.new),
         DesktopKit::Binding.new("ctrl+q", DesktopKit::Action::Quit.new),
         DesktopKit::Binding.new("ctrl+a>r", DesktopKit::Action::NewSplit.new(:right)),
         DesktopKit::Binding.new("ctrl+alt+o", DesktopKit::Action::ResizeSplit.new(:up, 10_u32)),
       ]
-      app.key_tables = {"resize" => [DesktopKit::Binding.new("escape", DesktopKit::Action::DeactivateKeyTable.new)]}
+      app.keymap.tables = {"resize" => [DesktopKit::Binding.new("escape", DesktopKit::Action::DeactivateKeyTable.new)]}
       window = app.new_window
       settle
       trigger(window, DesktopKit::Action::ShowShortcuts.new)
@@ -55,7 +55,7 @@ describe "keyboard shortcuts dialog" do
   it "replaces an open dialog" do
     app = TestApp.new
     run_steps(app) do
-      app.bindings = [DesktopKit::Binding.new("ctrl+shift+t", DesktopKit::Action::NewTab.new)]
+      app.keymap.bindings = [DesktopKit::Binding.new("ctrl+shift+t", DesktopKit::Action::NewTab.new)]
       window = app.new_window
       settle
       trigger(window, DesktopKit::Action::ShowShortcuts.new)

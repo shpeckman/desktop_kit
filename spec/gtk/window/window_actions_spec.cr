@@ -53,7 +53,7 @@ describe "window actions" do
       settle
       trigger(window, DesktopKit::Action::ToggleBackgroundOpacity.new)
       css_class?(window.widget, "opaque").should be_false
-      app.window_style = DesktopKit::WindowStyle.new(opacity: 0.8)
+      app.look.window_style = DesktopKit::WindowStyle.new(opacity: 0.8)
       trigger(window, DesktopKit::Action::ToggleBackgroundOpacity.new)
       css_class?(window.widget, "opaque").should be_true
       trigger(window, DesktopKit::Action::ToggleBackgroundOpacity.new)
@@ -146,11 +146,11 @@ describe "window actions" do
     app = IdleApp.new
     run_steps(app) do
       app.new_window
-      app.idle_timeout = 300.milliseconds
-      eventually { app.user_idle? }.should be_true
+      app.user_idle.timeout = 300.milliseconds
+      eventually { app.user_idle.idle? }.should be_true
       app.idles.should eq([true])
-      app.idle_timeout = nil
-      app.user_idle?.should be_false
+      app.user_idle.timeout = nil
+      app.user_idle.idle?.should be_false
       app.idles.should eq([true, false])
     end
   end

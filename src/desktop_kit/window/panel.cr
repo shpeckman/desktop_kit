@@ -21,7 +21,7 @@ module DesktopKit
   # quick = DesktopKit::Panel.new(edge: :top, height: 400, layer: :overlay,
   #   focus: :on_demand, hide_on_focus_loss: true, name: "quick")
   # app.new_panel(quick, shown: false)
-  # app.bindings = [DesktopKit::Binding.new("super+grave", DesktopKit::Action::TogglePanel.new("quick"), global: true)]
+  # app.keymap.bindings = [DesktopKit::Binding.new("super+grave", DesktopKit::Action::TogglePanel.new("quick"), global: true)]
   # ```
   record Panel,
     edge : Edge = :top,
